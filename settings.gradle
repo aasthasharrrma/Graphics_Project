@@ -1,0 +1,2 @@
+rootProject.name = 'LumenLabyrinth'
+include 'core', 'desktop'
