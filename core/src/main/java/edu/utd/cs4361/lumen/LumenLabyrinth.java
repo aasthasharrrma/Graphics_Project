@@ -8,19 +8,43 @@ import com.badlogic.gdx.graphics.g3d.utils.ModelBuilder;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.Array;
 
-/** First shell of Lumen Labyrinth: a window, a camera and an empty scene. */
+/** First-person test scene for Lumen Labyrinth: the maze rendered from MazeLayout. */
 public final class LumenLabyrinth extends ApplicationAdapter {
-    private static final float EYE = 1.65f;
+    private static final float CELL = MazeLayout.CELL, EYE = 1.65f, PLAYER_RADIUS = .42f;
+    private static final String[] MAP = MazeLayout.MAP;
     private PerspectiveCamera camera;
     private ModelBatch models;
     private final Array<Model> ownedModels = new Array<>();
     private final Array<ModelInstance> world = new Array<>();
+    private Model wall, floor;
+    private final Vector3 spawn = new Vector3();
     @Override public void create() {
         models = new ModelBatch();
         camera = new PerspectiveCamera(72, Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
-        camera.position.set(0, EYE, 0);
-        camera.lookAt(0, EYE, -5);
+        buildAssets(); buildMaze();
+        camera.position.set(spawn);
         camera.update();
+    }
+    private Material material(Color diffuse, Color emissive) {
+        Material result = new Material(ColorAttribute.createDiffuse(diffuse));
+        if (emissive != null) result.set(ColorAttribute.createEmissive(emissive));
+        return result;
+    }
+    private void buildAssets() {
+        ModelBuilder b = new ModelBuilder();
+        wall = b.createBox(CELL, 3.6f, CELL, material(new Color(.10f,.18f,.34f,1), null), VertexAttributes.Usage.Position | VertexAttributes.Usage.Normal); ownedModels.add(wall);
+        floor = b.createBox(CELL, .16f, CELL, material(new Color(.055f,.075f,.15f,1), null), VertexAttributes.Usage.Position | VertexAttributes.Usage.Normal); ownedModels.add(floor);
+    }
+    private float wx(int x) { return MazeLayout.worldX(x); }
+    private float wz(int z) { return MazeLayout.worldZ(z); }
+    private void add(Model model, float x, float y, float z) { world.add(new ModelInstance(model, x, y, z)); }
+    private void buildMaze() {
+        for (int z=0; z<MAP.length; z++) for (int x=0; x<MAP[z].length(); x++) {
+            char tile = MAP[z].charAt(x); float px=wx(x), pz=wz(z);
+            add(floor, px, -.1f, pz);
+            if (tile == '#') add(wall, px, 1.7f, pz);
+            if (tile == 'S') spawn.set(px,EYE,pz);
+        }
     }
     @Override public void render() {
         float dt=Math.min(Gdx.graphics.getDeltaTime(),.08f); input(dt);
@@ -29,5 +53,5 @@ public final class LumenLabyrinth extends ApplicationAdapter {
         models.end();
     }
     @Override public void resize(int w,int h){camera.viewportWidth=w;camera.viewportHeight=h;camera.update();}
-    @Override public void dispose(){models.dispose();}
+    @Override public void dispose(){models.dispose();for(Model m:ownedModels)m.dispose();}
 }
