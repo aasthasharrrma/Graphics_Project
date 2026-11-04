@@ -20,6 +20,7 @@ public final class LumenLabyrinth extends ApplicationAdapter {
     private final Array<ModelInstance> world = new Array<>();
     private Model wall, floor;
     private final Vector3 spawn = new Vector3();
+    private final Vector3 tmpForward = new Vector3(), tmpRight = new Vector3();
     private final Vector3 tmpDir = new Vector3();
     private float yaw = 180, pitch = 0;
     @Override public void create() {
@@ -54,15 +55,34 @@ public final class LumenLabyrinth extends ApplicationAdapter {
         tmpDir.set(0,0,-1).rotate(Vector3.Y, yaw);
         tmpDir.y = MathUtils.sinDeg(pitch); camera.direction.set(tmpDir.nor()); camera.up.set(Vector3.Y); camera.update();
     }
+    private boolean solid(float x, float z) {
+        // Grid lookup lives in MazeLayout so the mapping is covered by unit tests.
+        return MazeLayout.solidAt(x, z);
+    }
+    private void move(float dx, float dz) {
+        float nx=camera.position.x+dx, nz=camera.position.z+dz;
+        if (!solid(nx + Math.signum(dx)*PLAYER_RADIUS, camera.position.z)) camera.position.x=nx;
+        if (!solid(camera.position.x, nz + Math.signum(dz)*PLAYER_RADIUS)) camera.position.z=nz;
+    }
     private void input(float dt) {
         if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) Gdx.input.setCursorCatched(!Gdx.input.isCursorCatched());
         if (!Gdx.input.isCursorCatched() && Gdx.input.justTouched()) Gdx.input.setCursorCatched(true);
         if (Gdx.input.isCursorCatched()) {
             yaw -= Gdx.input.getDeltaX()*.16f;
             pitch = MathUtils.clamp(pitch-Gdx.input.getDeltaY()*.12f,-72,72);
+            Vector3 forward = tmpForward.set(0,0,-1).rotate(Vector3.Y,yaw), right = tmpRight.set(1,0,0).rotate(Vector3.Y,yaw);
+            boolean sprint = down(Input.Keys.SHIFT_LEFT, Input.Keys.SHIFT_RIGHT);
+            float speed=(sprint?7.5f:4.5f)*dt;
+            float dx=0,dz=0;
+            if(down(Input.Keys.W,Input.Keys.UP)) {dx+=forward.x*speed;dz+=forward.z*speed;}
+            if(down(Input.Keys.S,Input.Keys.DOWN)) {dx-=forward.x*speed;dz-=forward.z*speed;}
+            if(down(Input.Keys.A,Input.Keys.LEFT)) {dx-=right.x*speed;dz-=right.z*speed;}
+            if(down(Input.Keys.D,Input.Keys.RIGHT)) {dx+=right.x*speed;dz+=right.z*speed;}
+            if(dx!=0||dz!=0) move(dx,dz);
         }
         updateCamera();
     }
+    private boolean down(int first, int second) { return Gdx.input.isKeyPressed(first) || Gdx.input.isKeyPressed(second); }
     @Override public void render() {
         float dt=Math.min(Gdx.graphics.getDeltaTime(),.08f); input(dt);
         Gdx.gl.glClearColor(.002f,.005f,.02f,1); Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT|GL20.GL_DEPTH_BUFFER_BIT);
