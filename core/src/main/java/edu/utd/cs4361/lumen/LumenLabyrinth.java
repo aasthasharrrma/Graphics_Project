@@ -2,11 +2,13 @@ package edu.utd.cs4361.lumen;
 
 import com.badlogic.gdx.ApplicationAdapter;
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Input;
 import com.badlogic.gdx.graphics.*;
 import com.badlogic.gdx.graphics.g3d.*;
 import com.badlogic.gdx.graphics.g3d.utils.ModelBuilder;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.Array;
+import com.badlogic.gdx.math.MathUtils;
 
 /** First-person test scene for Lumen Labyrinth: the maze rendered from MazeLayout. */
 public final class LumenLabyrinth extends ApplicationAdapter {
@@ -18,12 +20,14 @@ public final class LumenLabyrinth extends ApplicationAdapter {
     private final Array<ModelInstance> world = new Array<>();
     private Model wall, floor;
     private final Vector3 spawn = new Vector3();
+    private final Vector3 tmpDir = new Vector3();
+    private float yaw = 180, pitch = 0;
     @Override public void create() {
         models = new ModelBatch();
         camera = new PerspectiveCamera(72, Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
         buildAssets(); buildMaze();
         camera.position.set(spawn);
-        camera.update();
+        updateCamera();
     }
     private Material material(Color diffuse, Color emissive) {
         Material result = new Material(ColorAttribute.createDiffuse(diffuse));
@@ -45,6 +49,19 @@ public final class LumenLabyrinth extends ApplicationAdapter {
             if (tile == '#') add(wall, px, 1.7f, pz);
             if (tile == 'S') spawn.set(px,EYE,pz);
         }
+    }
+    private void updateCamera() {
+        tmpDir.set(0,0,-1).rotate(Vector3.Y, yaw);
+        tmpDir.y = MathUtils.sinDeg(pitch); camera.direction.set(tmpDir.nor()); camera.up.set(Vector3.Y); camera.update();
+    }
+    private void input(float dt) {
+        if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) Gdx.input.setCursorCatched(!Gdx.input.isCursorCatched());
+        if (!Gdx.input.isCursorCatched() && Gdx.input.justTouched()) Gdx.input.setCursorCatched(true);
+        if (Gdx.input.isCursorCatched()) {
+            yaw -= Gdx.input.getDeltaX()*.16f;
+            pitch = MathUtils.clamp(pitch-Gdx.input.getDeltaY()*.12f,-72,72);
+        }
+        updateCamera();
     }
     @Override public void render() {
         float dt=Math.min(Gdx.graphics.getDeltaTime(),.08f); input(dt);
