@@ -5,6 +5,8 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.graphics.*;
 import com.badlogic.gdx.graphics.g3d.*;
+import com.badlogic.gdx.graphics.g3d.attributes.ColorAttribute;
+import com.badlogic.gdx.graphics.g3d.environment.DirectionalLight;
 import com.badlogic.gdx.graphics.g3d.utils.ModelBuilder;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.Array;
@@ -16,6 +18,7 @@ public final class LumenLabyrinth extends ApplicationAdapter {
     private static final String[] MAP = MazeLayout.MAP;
     private PerspectiveCamera camera;
     private ModelBatch models;
+    private Environment environment;
     private final Array<Model> ownedModels = new Array<>();
     private final Array<ModelInstance> world = new Array<>();
     private Model wall, floor;
@@ -26,6 +29,9 @@ public final class LumenLabyrinth extends ApplicationAdapter {
     @Override public void create() {
         models = new ModelBatch();
         camera = new PerspectiveCamera(72, Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
+        environment = new Environment();
+        environment.set(new ColorAttribute(ColorAttribute.AmbientLight, .35f,.38f,.5f,1));
+        environment.add(new DirectionalLight().set(.48f, .55f, .82f, -1f, -1f, -.35f));
         buildAssets(); buildMaze();
         camera.position.set(spawn);
         updateCamera();
@@ -86,7 +92,7 @@ public final class LumenLabyrinth extends ApplicationAdapter {
     @Override public void render() {
         float dt=Math.min(Gdx.graphics.getDeltaTime(),.08f); input(dt);
         Gdx.gl.glClearColor(.002f,.005f,.02f,1); Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT|GL20.GL_DEPTH_BUFFER_BIT);
-        models.begin(camera); for(ModelInstance m:world) models.render(m);
+        models.begin(camera); for(ModelInstance m:world) models.render(m,environment);
         models.end();
     }
     @Override public void resize(int w,int h){camera.viewportWidth=w;camera.viewportHeight=h;camera.update();}
