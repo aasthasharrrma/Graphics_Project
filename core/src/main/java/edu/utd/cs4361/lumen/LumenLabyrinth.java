@@ -10,13 +10,17 @@ import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.graphics.g3d.*;
 import com.badlogic.gdx.graphics.g3d.attributes.ColorAttribute;
 import com.badlogic.gdx.graphics.g3d.environment.DirectionalLight;
+import com.badlogic.gdx.graphics.g3d.environment.PointLight;
 import com.badlogic.gdx.graphics.g3d.utils.ModelBuilder;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Matrix4;
 
-/** First-person test scene for Lumen Labyrinth: the maze rendered from MazeLayout. */
+/**
+ * A self-contained low-poly first-person puzzle game for CS4361.
+ * Geometry, materials, lighting, transforms, camera input and collision are all procedural.
+ */
 public final class LumenLabyrinth extends ApplicationAdapter {
     private static final float CELL = MazeLayout.CELL, EYE = 1.65f, PLAYER_RADIUS = .42f;
     private static final String[] MAP = MazeLayout.MAP;
@@ -28,12 +32,13 @@ public final class LumenLabyrinth extends ApplicationAdapter {
     private Environment environment;
     private final Array<Model> ownedModels = new Array<>();
     private final Array<ModelInstance> world = new Array<>();
-    private Model wall, floor;
+    private Model wall, floor, crystalModel, gateBar, beaconModel;
     private final Vector3 spawn = new Vector3();
+    private final Vector3 exit = new Vector3();
     private final Matrix4 screenProjection = new Matrix4();
     private final Vector3 tmpForward = new Vector3(), tmpRight = new Vector3();
     private final Vector3 tmpDir = new Vector3();
-    private float yaw = 180, pitch = 0;
+    private float yaw = 180, pitch = 0, pulse;
     @Override public void create() {
         models = new ModelBatch(); hud = new SpriteBatch(); uiShapes = new ShapeRenderer();
         font = new BitmapFont(); font.getData().setScale(1.08f);
@@ -54,6 +59,9 @@ public final class LumenLabyrinth extends ApplicationAdapter {
         ModelBuilder b = new ModelBuilder();
         wall = b.createBox(CELL, 3.6f, CELL, material(new Color(.10f,.18f,.34f,1), null), VertexAttributes.Usage.Position | VertexAttributes.Usage.Normal); ownedModels.add(wall);
         floor = b.createBox(CELL, .16f, CELL, material(new Color(.055f,.075f,.15f,1), null), VertexAttributes.Usage.Position | VertexAttributes.Usage.Normal); ownedModels.add(floor);
+        crystalModel = b.createCone(.72f, 2.05f, .72f, 6, material(new Color(.06f,.8f,1f,1), new Color(.02f,.65f,1f,1)), VertexAttributes.Usage.Position | VertexAttributes.Usage.Normal); ownedModels.add(crystalModel);
+        gateBar = b.createBox(.2f, 3.0f, .2f, material(new Color(.34f,.05f,.44f,1), new Color(.3f,.01f,.45f,1)), VertexAttributes.Usage.Position | VertexAttributes.Usage.Normal); ownedModels.add(gateBar);
+        beaconModel = b.createCylinder(1.15f, 3.4f, 1.15f, 8, material(new Color(1f,.68f,.12f,1), new Color(1f,.42f,.03f,1)), VertexAttributes.Usage.Position | VertexAttributes.Usage.Normal); ownedModels.add(beaconModel);
     }
     private float wx(int x) { return MazeLayout.worldX(x); }
     private float wz(int z) { return MazeLayout.worldZ(z); }
@@ -64,7 +72,13 @@ public final class LumenLabyrinth extends ApplicationAdapter {
             add(floor, px, -.1f, pz);
             if (tile == '#') add(wall, px, 1.7f, pz);
             if (tile == 'S') spawn.set(px,EYE,pz);
+            if (tile == 'E') { exit.set(px,0,pz); add(beaconModel, px,1.7f,pz); environment.add(new PointLight().set(new Color(1f,.35f,.06f,1),px,2.5f,pz,16f)); }
         }
+        // Gate bars are drawn straight from render() for now.
+        for (int i = 0; i < MazeLayout.CRYSTALS.length; i++) addCrystal(MazeLayout.CRYSTALS[i][0], MazeLayout.CRYSTALS[i][1]);
+    }
+    private void addCrystal(int x, int z) {
+        Crystal c = new Crystal(wx(x), wz(z)); crystals.add(c); environment.add(new PointLight().set(new Color(.06f,.8f,1f,1), c.position.x, 1.8f, c.position.z, 7f));
     }
     private void updateCamera() {
         tmpDir.set(0,0,-1).rotate(Vector3.Y, yaw);
@@ -99,9 +113,13 @@ public final class LumenLabyrinth extends ApplicationAdapter {
     }
     private boolean down(int first, int second) { return Gdx.input.isKeyPressed(first) || Gdx.input.isKeyPressed(second); }
     @Override public void render() {
-        float dt=Math.min(Gdx.graphics.getDeltaTime(),.08f); input(dt);
+        float dt=Math.min(Gdx.graphics.getDeltaTime(),.08f); input(dt); pulse+=dt;
         Gdx.gl.glClearColor(.002f,.005f,.02f,1); Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT|GL20.GL_DEPTH_BUFFER_BIT);
         models.begin(camera); for(ModelInstance m:world) models.render(m,environment);
+        for(Crystal c:crystals) if(!c.collected) {
+            c.instance.transform.setToTranslation(c.position.x, 1.25f + MathUtils.sin(pulse*2+c.position.x)*.15f,c.position.z).rotate(Vector3.Y,pulse*75); models.render(c.instance,environment);
+        }
+        if(!gateOpen) for(int i=-4;i<=4;i++) models.render(new ModelInstance(gateBar, exit.x+i*.22f,1.55f,exit.z-CELL*.52f),environment);
         models.end(); drawHud();
     }
     private void drawHud() {
@@ -117,4 +135,5 @@ public final class LumenLabyrinth extends ApplicationAdapter {
     }
     @Override public void resize(int w,int h){camera.viewportWidth=w;camera.viewportHeight=h;camera.update();}
     @Override public void dispose(){models.dispose();hud.dispose();uiShapes.dispose();font.dispose();for(Model m:ownedModels)m.dispose();}
+    private final class Crystal { final Vector3 position; final ModelInstance instance; boolean collected; Crystal(float x,float z){position=new Vector3(x,0,z); instance=new ModelInstance(crystalModel);} }
 }
