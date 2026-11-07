@@ -3,8 +3,8 @@ package edu.utd.cs4361.lumen;
 import java.util.ArrayDeque;
 
 /**
- * Pure-Java description of the level: the tile map and the grid/world
- * coordinate mapping. It has no libGDX dependencies so it can be
+ * Pure-Java description of the level: the tile map, the test crystal cells and
+ * the grid/world coordinate mapping. It has no libGDX dependencies so it can be
  * unit tested without opening a window or an OpenGL context.
  */
 public final class MazeLayout {
@@ -23,6 +23,9 @@ public final class MazeLayout {
         "#......E#",
         "#########"
     };
+
+    /** Crystal cells as {x, z} pairs, in suggested collection order. */
+    public static final int[][] CRYSTALS = {{3, 1}, {6, 5}};
 
     private MazeLayout() { }
 
