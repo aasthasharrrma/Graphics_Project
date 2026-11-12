@@ -3,29 +3,36 @@ package edu.utd.cs4361.lumen;
 import java.util.ArrayDeque;
 
 /**
- * Pure-Java description of the level: the tile map, the test crystal cells and
- * the grid/world coordinate mapping. It has no libGDX dependencies so it can be
+ * Pure-Java description of the level: the tile map, landmark cells and the
+ * grid/world coordinate mapping. It has no libGDX dependencies so it can be
  * unit tested without opening a window or an OpenGL context.
  */
 public final class MazeLayout {
     /** World-space width of one maze cell. */
     public static final float CELL = 4f;
 
-    /** '#' wall, '.' floor, 'S' spawn, 'E' exit. */
+    /** '#' wall, '.' floor, 'S' spawn, 'E' exit beacon (behind the final gate). */
     public static final String[] MAP = {
-        "#########",
-        "#S..#...#",
-        "#.#.#.#.#",
-        "#...#...#",
-        "#####.###",
-        "#.......#",
-        "#.#####.#",
-        "#......E#",
-        "#########"
+        "###############",
+        "#S....#.......#",
+        "#.###.#.#####.#",
+        "#...#.#...#...#",
+        "###.#.###.#.###",
+        "#...#.....#...#",
+        "#.#####.#####.#",
+        "#.....#.....#.#",
+        "#.###.#####.#.#",
+        "#.#...#.....#.#",
+        "#.###.#.#####.#",
+        "#.....#.......#",
+        "#############E#"
     };
 
     /** Crystal cells as {x, z} pairs, in suggested collection order. */
-    public static final int[][] CRYSTALS = {{3, 1}, {6, 5}};
+    public static final int[][] CRYSTALS = {{3, 1}, {9, 3}, {7, 5}, {3, 9}, {11, 11}};
+
+    /** Cyan guide-lamp cells as {x, z} pairs. */
+    public static final int[][] TORCHES = {{1, 2}, {1, 3}, {3, 3}, {5, 5}, {7, 7}};
 
     private MazeLayout() { }
 
