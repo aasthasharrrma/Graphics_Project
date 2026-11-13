@@ -24,6 +24,10 @@ import com.badlogic.gdx.math.Matrix4;
 public final class LumenLabyrinth extends ApplicationAdapter {
     private static final float CELL = MazeLayout.CELL, EYE = 1.65f, PLAYER_RADIUS = .42f;
     private static final String[] MAP = MazeLayout.MAP;
+    private static final Color[] CRYSTAL_COLORS = {
+        new Color(.05f,.95f,1f,1), new Color(.2f,.5f,1f,1), new Color(.2f,1f,.67f,1),
+        new Color(.82f,.25f,1f,1), new Color(1f,.25f,.73f,1)
+    };
     private PerspectiveCamera camera;
     private ModelBatch models;
     private SpriteBatch hud;
@@ -82,10 +86,11 @@ public final class LumenLabyrinth extends ApplicationAdapter {
             if (tile == 'E') { exit.set(px,0,pz); add(beaconModel, px,1.7f,pz); environment.add(new PointLight().set(new Color(1f,.35f,.06f,1),px,2.5f,pz,16f)); }
         }
         // Gate bars are drawn straight from render() for now.
-        for (int i = 0; i < MazeLayout.CRYSTALS.length; i++) addCrystal(MazeLayout.CRYSTALS[i][0], MazeLayout.CRYSTALS[i][1]);
+        // Five deliberately positioned landmarks create a readable route through the maze.
+        for (int i = 0; i < MazeLayout.CRYSTALS.length; i++) addCrystal(MazeLayout.CRYSTALS[i][0], MazeLayout.CRYSTALS[i][1], CRYSTAL_COLORS[i]);
     }
-    private void addCrystal(int x, int z) {
-        Crystal c = new Crystal(wx(x), wz(z)); crystals.add(c); environment.add(new PointLight().set(new Color(.06f,.8f,1f,1), c.position.x, 1.8f, c.position.z, 7f));
+    private void addCrystal(int x, int z, Color color) {
+        Crystal c = new Crystal(wx(x), wz(z), color); crystals.add(c); environment.add(new PointLight().set(color, c.position.x, 1.8f, c.position.z, 7f));
     }
     private void updateCamera() {
         tmpDir.set(0,0,-1).rotate(Vector3.Y, yaw);
@@ -148,5 +153,5 @@ public final class LumenLabyrinth extends ApplicationAdapter {
     }
     @Override public void resize(int w,int h){camera.viewportWidth=w;camera.viewportHeight=h;camera.update();}
     @Override public void dispose(){models.dispose();hud.dispose();uiShapes.dispose();font.dispose();for(Model m:ownedModels)m.dispose();}
-    private final class Crystal { final Vector3 position; final ModelInstance instance; boolean collected; Crystal(float x,float z){position=new Vector3(x,0,z); instance=new ModelInstance(crystalModel);} }
+    private final class Crystal { final Vector3 position; final ModelInstance instance; boolean collected; Crystal(float x,float z,Color color){position=new Vector3(x,0,z); instance=new ModelInstance(crystalModel); instance.materials.get(0).set(ColorAttribute.createDiffuse(color)); instance.materials.get(0).set(ColorAttribute.createEmissive(color));} }
 }
