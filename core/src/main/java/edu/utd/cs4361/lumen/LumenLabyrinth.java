@@ -45,6 +45,11 @@ public final class LumenLabyrinth extends ApplicationAdapter {
         models = new ModelBatch(); hud = new SpriteBatch(); uiShapes = new ShapeRenderer();
         font = new BitmapFont(); font.getData().setScale(1.08f);
         camera = new PerspectiveCamera(72, Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
+        // libGDX leaves the near plane at 0 here, so hugging a wall could slice the box
+        // open and show the corridors behind it. Keep the whole near rectangle inside the
+        // player radius at any aspect ratio, so walls cannot clip at a grazing angle.
+        camera.near = 0.24f;
+        camera.far = 120f;
         environment = new Environment();
         environment.set(new ColorAttribute(ColorAttribute.AmbientLight, .35f,.38f,.5f,1));
         environment.add(new DirectionalLight().set(.48f, .55f, .82f, -1f, -1f, -.35f));
