@@ -42,7 +42,7 @@ public final class LumenLabyrinth extends ApplicationAdapter {
     private final Matrix4 screenProjection = new Matrix4();
     private final Vector3 tmpForward = new Vector3(), tmpRight = new Vector3();
     private final Vector3 tmpDir = new Vector3();
-    private float yaw = 180, pitch = 0, pulse;
+    private float yaw = 180, pitch = 0, elapsed, pulse, banner;
     private int found;
     private boolean gateOpen, won;
     @Override public void create() {
@@ -58,8 +58,7 @@ public final class LumenLabyrinth extends ApplicationAdapter {
         environment.set(new ColorAttribute(ColorAttribute.AmbientLight, .35f,.38f,.5f,1));
         environment.add(new DirectionalLight().set(.48f, .55f, .82f, -1f, -1f, -.35f));
         buildAssets(); buildMaze();
-        camera.position.set(spawn);
-        updateCamera();
+        reset();
     }
     private Material material(Color diffuse, Color emissive) {
         Material result = new Material(ColorAttribute.createDiffuse(diffuse));
@@ -92,6 +91,11 @@ public final class LumenLabyrinth extends ApplicationAdapter {
     private void addCrystal(int x, int z, Color color) {
         Crystal c = new Crystal(wx(x), wz(z), color); crystals.add(c); environment.add(new PointLight().set(color, c.position.x, 1.8f, c.position.z, 7f));
     }
+    private void reset() {
+        camera.position.set(spawn); yaw=180; pitch=0; elapsed=0; found=0; gateOpen=false; won=false;
+        for (Crystal c: crystals) c.collected=false;
+        updateCamera();
+    }
     private void updateCamera() {
         tmpDir.set(0,0,-1).rotate(Vector3.Y, yaw);
         tmpDir.y = MathUtils.sinDeg(pitch); camera.direction.set(tmpDir.nor()); camera.up.set(Vector3.Y); camera.update();
@@ -107,6 +111,7 @@ public final class LumenLabyrinth extends ApplicationAdapter {
         if (!crossingLockedGate && !solid(camera.position.x, nz + Math.signum(dz)*PLAYER_RADIUS)) camera.position.z=nz;
     }
     private void input(float dt) {
+        if (Gdx.input.isKeyJustPressed(Input.Keys.R)) reset();
         if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) Gdx.input.setCursorCatched(!Gdx.input.isCursorCatched());
         if (!Gdx.input.isCursorCatched() && Gdx.input.justTouched()) Gdx.input.setCursorCatched(true);
         if (won) return;
@@ -127,10 +132,10 @@ public final class LumenLabyrinth extends ApplicationAdapter {
     }
     private boolean down(int first, int second) { return Gdx.input.isKeyPressed(first) || Gdx.input.isKeyPressed(second); }
     @Override public void render() {
-        float dt=Math.min(Gdx.graphics.getDeltaTime(),.08f); input(dt); pulse+=dt;
+        float dt=Math.min(Gdx.graphics.getDeltaTime(),.08f); input(dt); if(!won) elapsed+=dt; pulse+=dt; if(banner>0) banner-=dt;
         for(Crystal c:crystals) {
             float dx=camera.position.x-c.position.x, dy=camera.position.y-1.25f, dz=camera.position.z-c.position.z;
-            if(!c.collected && dx*dx+dy*dy+dz*dz<6.5f) { c.collected=true; found++; }
+            if(!c.collected && dx*dx+dy*dy+dz*dz<6.5f) { c.collected=true; found++; banner=1.4f; }
         }
         if(found==crystals.size && !gateOpen) { gateOpen=true; }
         float ex=camera.position.x-exit.x, ey=camera.position.y, ez=camera.position.z-exit.z;
@@ -149,6 +154,7 @@ public final class LumenLabyrinth extends ApplicationAdapter {
         uiShapes.begin(ShapeRenderer.ShapeType.Filled);
         uiShapes.setColor(.015f,.035f,.09f,.91f); uiShapes.rect(22,h-174,310,152); uiShapes.setColor(.08f,.82f,1f,.9f); uiShapes.rect(22,h-27,310,3);
         uiShapes.setColor(.02f,.09f,.18f,1); uiShapes.rect(42,h-132,260,8); uiShapes.setColor(.08f,.86f,1f,1); uiShapes.rect(42,h-132,260f*found/crystals.size,8);
+        if(banner>0) { uiShapes.setColor(.01f,.05f,.12f,.85f); uiShapes.rect(w/2f-190,h/2f+70,380,54); }
         if(won) {
             uiShapes.setColor(.01f,.02f,.07f,.94f); uiShapes.rect(w/2f-260,h/2f-90,520,180);
             uiShapes.setColor(1f,.72f,.18f,.95f); uiShapes.rect(w/2f-260,h/2f+86,520,4);
@@ -156,10 +162,13 @@ public final class LumenLabyrinth extends ApplicationAdapter {
         uiShapes.end(); hud.setProjectionMatrix(screenProjection); hud.begin();
         font.setColor(.25f,.9f,1f,1); font.draw(hud,"LUMEN // LABYRINTH",42,h-49); font.setColor(new Color(.6f,.72f,.9f,1)); font.draw(hud,"SECTOR 11  |  DEEP-SKY FACILITY",42,h-76);
         font.setColor(Color.WHITE); font.draw(hud,"LUMEN CRYSTALS",42,h-111); font.setColor(.22f,.9f,1f,1); font.draw(hud,found+" / "+crystals.size,244,h-111);
+        font.setColor(Color.WHITE); font.draw(hud,"MISSION TIME   "+clock(elapsed),42,h-154);
         font.setColor(gateOpen?new Color(1f,.78f,.18f,1):new Color(.9f,.35f,1f,1)); font.draw(hud,gateOpen?"GATE OPEN - HEAD FOR THE BEACON":"PRIMARY OBJECTIVE  COLLECT ALL "+crystals.size+" CRYSTALS",42,47); font.setColor(Color.WHITE);
+        if(banner>0) { font.setColor(new Color(1f,.85f,.3f,1)); font.draw(hud,"CRYSTAL COLLECTED!",w/2f-88,h/2f+96); }
         if(won) { font.setColor(new Color(1f,.8f,.3f,1)); font.draw(hud,"LEVEL CLEARED!",w/2f-70,h/2f+40); }
         hud.end();
     }
+    private String clock(float s) { int t=(int)s; return String.format("%02d:%02d", t/60, t%60); }
     @Override public void resize(int w,int h){camera.viewportWidth=w;camera.viewportHeight=h;camera.update();}
     @Override public void dispose(){models.dispose();hud.dispose();uiShapes.dispose();font.dispose();for(Model m:ownedModels)m.dispose();}
     private final class Crystal { final Vector3 position; final ModelInstance instance; boolean collected; Crystal(float x,float z,Color color){position=new Vector3(x,0,z); instance=new ModelInstance(crystalModel); instance.materials.get(0).set(ColorAttribute.createDiffuse(color)); instance.materials.get(0).set(ColorAttribute.createEmissive(color));} }
