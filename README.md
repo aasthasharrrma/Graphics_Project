@@ -22,4 +22,5 @@ On Windows use `gradlew.bat :desktop:run`.
 | `W A S D` | Move |
 | Mouse | First-person look |
 | `Shift` | Sprint |
+| `R` | Restart level |
 | `Esc` | Release/capture mouse |
