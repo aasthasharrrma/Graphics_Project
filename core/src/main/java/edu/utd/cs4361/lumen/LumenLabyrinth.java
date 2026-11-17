@@ -11,6 +11,8 @@ import com.badlogic.gdx.graphics.g3d.*;
 import com.badlogic.gdx.graphics.g3d.attributes.ColorAttribute;
 import com.badlogic.gdx.graphics.g3d.environment.DirectionalLight;
 import com.badlogic.gdx.graphics.g3d.environment.PointLight;
+import com.badlogic.gdx.graphics.g3d.shaders.DefaultShader;
+import com.badlogic.gdx.graphics.g3d.utils.DefaultShaderProvider;
 import com.badlogic.gdx.graphics.g3d.utils.ModelBuilder;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.Array;
@@ -23,6 +25,8 @@ import com.badlogic.gdx.math.Matrix4;
  */
 public final class LumenLabyrinth extends ApplicationAdapter {
     private static final float CELL = MazeLayout.CELL, EYE = 1.65f, PLAYER_RADIUS = .42f;
+    /** libGDX's default shader only lights 5 point lights; the level uses 13 (exit + 7 lamps + 5 crystals). */
+    private static final int MAX_POINT_LIGHTS = 16;
     private static final String[] MAP = MazeLayout.MAP;
     private static final Color[] CRYSTAL_COLORS = {
         new Color(.05f,.95f,1f,1), new Color(.2f,.5f,1f,1), new Color(.2f,1f,.67f,1),
@@ -36,7 +40,7 @@ public final class LumenLabyrinth extends ApplicationAdapter {
     private Environment environment;
     private final Array<Model> ownedModels = new Array<>();
     private final Array<ModelInstance> world = new Array<>();
-    private Model wall, floor, crystalModel, gateBar, beaconModel;
+    private Model wall, floor, crystalModel, gateBar, beaconModel, torchModel;
     private final Vector3 spawn = new Vector3();
     private final Vector3 exit = new Vector3();
     private final Matrix4 screenProjection = new Matrix4();
@@ -46,7 +50,9 @@ public final class LumenLabyrinth extends ApplicationAdapter {
     private int found;
     private boolean gateOpen, won;
     @Override public void create() {
-        models = new ModelBatch(); hud = new SpriteBatch(); uiShapes = new ShapeRenderer();
+        DefaultShader.Config shaderConfig = new DefaultShader.Config();
+        shaderConfig.numPointLights = MAX_POINT_LIGHTS;
+        models = new ModelBatch(new DefaultShaderProvider(shaderConfig)); hud = new SpriteBatch(); uiShapes = new ShapeRenderer();
         font = new BitmapFont(); font.getData().setScale(1.08f);
         camera = new PerspectiveCamera(72, Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
         // libGDX leaves the near plane at 0 here, so hugging a wall could slice the box
@@ -72,6 +78,7 @@ public final class LumenLabyrinth extends ApplicationAdapter {
         crystalModel = b.createCone(.72f, 2.05f, .72f, 6, material(new Color(.06f,.8f,1f,1), new Color(.02f,.65f,1f,1)), VertexAttributes.Usage.Position | VertexAttributes.Usage.Normal); ownedModels.add(crystalModel);
         gateBar = b.createBox(.2f, 3.0f, .2f, material(new Color(.34f,.05f,.44f,1), new Color(.3f,.01f,.45f,1)), VertexAttributes.Usage.Position | VertexAttributes.Usage.Normal); ownedModels.add(gateBar);
         beaconModel = b.createCylinder(1.15f, 3.4f, 1.15f, 8, material(new Color(1f,.68f,.12f,1), new Color(1f,.42f,.03f,1)), VertexAttributes.Usage.Position | VertexAttributes.Usage.Normal); ownedModels.add(beaconModel);
+        torchModel = b.createSphere(.26f,.26f,.26f,10,10,material(new Color(.2f,.92f,1f,1),new Color(.05f,.7f,1f,1)),VertexAttributes.Usage.Position|VertexAttributes.Usage.Normal); ownedModels.add(torchModel);
     }
     private float wx(int x) { return MazeLayout.worldX(x); }
     private float wz(int z) { return MazeLayout.worldZ(z); }
@@ -84,12 +91,17 @@ public final class LumenLabyrinth extends ApplicationAdapter {
             if (tile == 'S') spawn.set(px,EYE,pz);
             if (tile == 'E') { exit.set(px,0,pz); add(beaconModel, px,1.7f,pz); environment.add(new PointLight().set(new Color(1f,.35f,.06f,1),px,2.5f,pz,16f)); }
         }
+        // A trail of cyan lamp-orbs makes the route readable even when the player is new to the maze.
+        for (int[] t : MazeLayout.TORCHES) addTorch(t[0], t[1]);
         // Gate bars are drawn straight from render() for now.
         // Five deliberately positioned landmarks create a readable route through the maze.
         for (int i = 0; i < MazeLayout.CRYSTALS.length; i++) addCrystal(MazeLayout.CRYSTALS[i][0], MazeLayout.CRYSTALS[i][1], CRYSTAL_COLORS[i]);
     }
     private void addCrystal(int x, int z, Color color) {
         Crystal c = new Crystal(wx(x), wz(z), color); crystals.add(c); environment.add(new PointLight().set(color, c.position.x, 1.8f, c.position.z, 7f));
+    }
+    private void addTorch(int x, int z) {
+        float px=wx(x), pz=wz(z); add(torchModel,px,2.55f,pz); environment.add(new PointLight().set(new Color(.08f,.68f,1f,1),px,2.5f,pz,11f));
     }
     private void reset() {
         camera.position.set(spawn); yaw=180; pitch=0; elapsed=0; found=0; gateOpen=false; won=false;
