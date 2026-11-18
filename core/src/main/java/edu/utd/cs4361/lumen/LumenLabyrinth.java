@@ -40,7 +40,7 @@ public final class LumenLabyrinth extends ApplicationAdapter {
     private Environment environment;
     private final Array<Model> ownedModels = new Array<>();
     private final Array<ModelInstance> world = new Array<>();
-    private Model wall, floor, crystalModel, gateBar, beaconModel, torchModel;
+    private Model wall, floor, crystalModel, gateBar, beaconModel, torchModel, pedestalModel;
     private final Vector3 spawn = new Vector3();
     private final Vector3 exit = new Vector3();
     private final Matrix4 screenProjection = new Matrix4();
@@ -79,6 +79,7 @@ public final class LumenLabyrinth extends ApplicationAdapter {
         gateBar = b.createBox(.2f, 3.0f, .2f, material(new Color(.34f,.05f,.44f,1), new Color(.3f,.01f,.45f,1)), VertexAttributes.Usage.Position | VertexAttributes.Usage.Normal); ownedModels.add(gateBar);
         beaconModel = b.createCylinder(1.15f, 3.4f, 1.15f, 8, material(new Color(1f,.68f,.12f,1), new Color(1f,.42f,.03f,1)), VertexAttributes.Usage.Position | VertexAttributes.Usage.Normal); ownedModels.add(beaconModel);
         torchModel = b.createSphere(.26f,.26f,.26f,10,10,material(new Color(.2f,.92f,1f,1),new Color(.05f,.7f,1f,1)),VertexAttributes.Usage.Position|VertexAttributes.Usage.Normal); ownedModels.add(torchModel);
+        pedestalModel = b.createCylinder(1.32f,.34f,1.32f,12,material(new Color(.09f,.2f,.36f,1),new Color(.01f,.12f,.3f,1)),VertexAttributes.Usage.Position|VertexAttributes.Usage.Normal); ownedModels.add(pedestalModel);
     }
     private float wx(int x) { return MazeLayout.worldX(x); }
     private float wz(int z) { return MazeLayout.worldZ(z); }
@@ -98,7 +99,7 @@ public final class LumenLabyrinth extends ApplicationAdapter {
         for (int i = 0; i < MazeLayout.CRYSTALS.length; i++) addCrystal(MazeLayout.CRYSTALS[i][0], MazeLayout.CRYSTALS[i][1], CRYSTAL_COLORS[i]);
     }
     private void addCrystal(int x, int z, Color color) {
-        Crystal c = new Crystal(wx(x), wz(z), color); crystals.add(c); environment.add(new PointLight().set(color, c.position.x, 1.8f, c.position.z, 7f));
+        Crystal c = new Crystal(wx(x), wz(z), color); crystals.add(c); add(pedestalModel,c.position.x,.17f,c.position.z); environment.add(new PointLight().set(color, c.position.x, 1.8f, c.position.z, 7f));
     }
     private void addTorch(int x, int z) {
         float px=wx(x), pz=wz(z); add(torchModel,px,2.55f,pz); environment.add(new PointLight().set(new Color(.08f,.68f,1f,1),px,2.5f,pz,11f));
