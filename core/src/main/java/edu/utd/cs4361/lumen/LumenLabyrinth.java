@@ -63,7 +63,7 @@ public final class LumenLabyrinth extends ApplicationAdapter {
         camera.near = 0.24f;
         camera.far = 120f;
         environment = new Environment();
-        environment.set(new ColorAttribute(ColorAttribute.AmbientLight, .35f,.38f,.5f,1));
+        environment.set(new ColorAttribute(ColorAttribute.AmbientLight, .28f,.31f,.44f,1));
         environment.add(new DirectionalLight().set(.48f, .55f, .82f, -1f, -1f, -.35f));
         buildAssets(); buildMaze();
         reset();
