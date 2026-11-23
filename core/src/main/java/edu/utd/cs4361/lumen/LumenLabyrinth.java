@@ -163,13 +163,15 @@ public final class LumenLabyrinth extends ApplicationAdapter {
     private boolean down(int first, int second) { return heldKeys.contains(first) || heldKeys.contains(second) || Gdx.input.isKeyPressed(first) || Gdx.input.isKeyPressed(second); }
     @Override public void render() {
         float dt=Math.min(Gdx.graphics.getDeltaTime(),.08f); input(dt); if(!won) elapsed+=dt; pulse+=dt; if(banner>0) banner-=dt;
+        // Pickups are judged on the maze floor plane, not from the camera's eye height.
         for(Crystal c:crystals) {
-            float dx=camera.position.x-c.position.x, dy=camera.position.y-1.25f, dz=camera.position.z-c.position.z;
-            if(!c.collected && dx*dx+dy*dy+dz*dz<6.5f) { c.collected=true; found++; banner=1.4f; }
+            float dx=camera.position.x-c.position.x, dz=camera.position.z-c.position.z;
+            if(!c.collected && dx*dx+dz*dz<3.25f) { c.collected=true; found++; banner=1.4f; }
         }
         if(found==crystals.size && !gateOpen) { gateOpen=true; }
-        float ex=camera.position.x-exit.x, ey=camera.position.y, ez=camera.position.z-exit.z;
-        if(gateOpen && !won && ex*ex+ey*ey+ez*ez<2.9f) { won=true; }
+        // Judge the exit on the floor plane like crystals (the camera is at eye height, the beacon at y=0).
+        float ex=camera.position.x-exit.x, ez=camera.position.z-exit.z;
+        if(gateOpen && !won && ex*ex+ez*ez<1.5f) { won=true; }
         Gdx.gl.glClearColor(.002f,.005f,.02f,1); Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT|GL20.GL_DEPTH_BUFFER_BIT); drawStars();
         models.begin(camera); for(ModelInstance m:world) models.render(m,environment);
         for(Crystal c:crystals) if(!c.collected) {
