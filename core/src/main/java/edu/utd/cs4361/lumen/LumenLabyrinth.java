@@ -123,8 +123,10 @@ public final class LumenLabyrinth extends ApplicationAdapter {
         direction.y = MathUtils.sinDeg(pitch); direction.nor(); camera.direction.set(direction); camera.up.set(Vector3.Y); camera.update();
     }
     private boolean solid(float x, float z) {
-        int gx = MathUtils.floor((x - CELL/2f) / CELL + MAP[0].length()/2f);
-        int gz = MathUtils.floor((z - CELL/2f) / CELL + MAP.length/2f);
+        // wx/wz place a cell at its center. Add half a cell here so the floor operation
+        // maps the whole cell (not just its east/south half) back to that same grid index.
+        int gx = MathUtils.floor((x - CELL/2f) / CELL + MAP[0].length()/2f + .5f);
+        int gz = MathUtils.floor((z - CELL/2f) / CELL + MAP.length/2f + .5f);
         if (gz<0 || gz>=MAP.length || gx<0 || gx>=MAP[0].length()) return true;
         return MAP[gz].charAt(gx) == '#';
     }
