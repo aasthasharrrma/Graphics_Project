@@ -1,0 +1,7 @@
+allprojects {
+    repositories { mavenCentral() }
+}
+
+ext {
+    gdxVersion = '1.13.1'
+}
