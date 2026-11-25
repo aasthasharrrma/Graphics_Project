@@ -53,10 +53,9 @@ public final class LumenLabyrinth extends ApplicationAdapter {
     private final Vector3 spawn = new Vector3(), exit = new Vector3();
     private final IntSet heldKeys = new IntSet();
     private final float[][] stars = new float[76][3];
-    private float yaw = 180, pitch = 0, elapsed, pulse, pickupFlash;
+    private float yaw = 180, pitch = 0, elapsed, pulse;
     private int found;
     private boolean gateOpen, won, showHelp = true;
-    private String toast = "SYSTEM ONLINE - LOCATE THE LUMEN CRYSTALS";
 
     @Override public void create() {
         models = new ModelBatch(); hud = new SpriteBatch(); uiShapes = new ShapeRenderer();
@@ -119,7 +118,7 @@ public final class LumenLabyrinth extends ApplicationAdapter {
         float px=wx(x), pz=wz(z); add(torchModel,px,2.55f,pz); environment.add(new PointLight().set(new Color(.08f,.68f,1f,1),px,2.5f,pz,11f));
     }
     private void reset() {
-        camera.position.set(spawn); yaw=180; pitch=0; elapsed=0; found=0; gateOpen=false; won=false; showHelp=true; pickupFlash=0; toast="SYSTEM ONLINE - LOCATE THE LUMEN CRYSTALS";
+        camera.position.set(spawn); yaw=180; pitch=0; elapsed=0; found=0; gateOpen=false; won=false; showHelp=true;
         for (Crystal c: crystals) c.collected=false;
         updateCamera();
     }
@@ -164,11 +163,11 @@ public final class LumenLabyrinth extends ApplicationAdapter {
     }
     private boolean down(int first, int second) { return heldKeys.contains(first) || heldKeys.contains(second) || Gdx.input.isKeyPressed(first) || Gdx.input.isKeyPressed(second); }
     @Override public void render() {
-        float dt=Math.min(Gdx.graphics.getDeltaTime(),.08f); input(dt); if(!won) elapsed+=dt; pulse+=dt; pickupFlash=Math.max(0,pickupFlash-dt);
+        float dt=Math.min(Gdx.graphics.getDeltaTime(),.08f); input(dt); if(!won) elapsed+=dt; pulse+=dt;
         // Pickups are judged on the maze floor plane, not from the camera's eye height.
         for(Crystal c:crystals) {
             float dx=camera.position.x-c.position.x, dz=camera.position.z-c.position.z;
-            if(!c.collected && dx*dx+dz*dz<3.25f) { c.collected=true; found++; pickupFlash=1.25f; toast="LUMEN CRYSTAL ACQUIRED  //  ENERGY +20%"; }
+            if(!c.collected && dx*dx+dz*dz<3.25f) { c.collected=true; found++; }
         }
         if(found==crystals.size) gateOpen=true;
         if(gateOpen && camera.position.dst2(exit)<4.2f) won=true;
@@ -194,13 +193,11 @@ public final class LumenLabyrinth extends ApplicationAdapter {
         uiShapes.setColor(.02f,.09f,.18f,1); uiShapes.rect(42,h-132,260,8); uiShapes.setColor(.08f,.86f,1f,1); uiShapes.rect(42,h-132,260f*found/crystals.size,8);
         uiShapes.setColor(.015f,.025f,.065f,.88f); uiShapes.rect(22,20,Math.min(w-44,620),42); uiShapes.setColor(.04f,.12f,.25f,.9f); uiShapes.rect(w/2f-18,h/2f-2,36,4); uiShapes.rect(w/2f-2,h/2f-18,4,36);
         if(showHelp && !won) { uiShapes.setColor(.01f,.025f,.07f,.94f); uiShapes.rect(w/2f-265,h/2f-120,530,170); uiShapes.setColor(.08f,.82f,1f,.95f); uiShapes.rect(w/2f-265,h/2f+46,530,4); }
-        if(pickupFlash>0) {uiShapes.setColor(.06f,.75f,1f,pickupFlash*.15f);uiShapes.rect(0,0,w,h);}
         if(won) {uiShapes.setColor(.01f,.02f,.07f,.94f);uiShapes.rect(w/2f-300,h/2f-105,600,210);}
         uiShapes.end(); hud.begin();
         font.setColor(.25f,.9f,1f,1); font.draw(hud,"LUMEN // LABYRINTH",42,h-49); font.setColor(new Color(.6f,.72f,.9f,1)); font.draw(hud,"SECTOR 11  |  DEEP-SKY FACILITY",42,h-76);
         font.setColor(Color.WHITE); font.draw(hud,"LUMEN CRYSTALS",42,h-111); font.setColor(.22f,.9f,1f,1); font.draw(hud,found+" / "+crystals.size,244,h-111); font.setColor(Color.WHITE); font.draw(hud,"MISSION TIME   "+String.format("%02d:%02d",(int)elapsed/60,(int)elapsed%60),42,h-154);
         font.setColor(gateOpen?new Color(1f,.78f,.18f,1):new Color(.9f,.35f,1f,1)); font.draw(hud,gateOpen?"GATE OPEN - FOLLOW THE GOLD BEACON":"PRIMARY OBJECTIVE  COLLECT ALL 5 CRYSTALS",42,47); font.setColor(Color.WHITE);
-        if(pickupFlash>0) { titleFont.setColor(new Color(.25f,.94f,1f,Math.min(1,pickupFlash*2))); titleFont.draw(hud,"CRYSTAL ACQUIRED",w/2f-185,h*.70f); font.setColor(Color.WHITE); font.draw(hud,toast,w/2f-155,h*.70f-30); }
         if(showHelp && !won) { titleFont.setColor(new Color(.28f,.91f,1f,1)); titleFont.draw(hud,"WELCOME, EXPLORER",w/2f-211,h/2f+11); font.setColor(Color.WHITE); font.draw(hud,"CLICK THE GAME WINDOW TO CAPTURE YOUR MOUSE",w/2f-214,h/2f-25); font.setColor(new Color(.64f,.77f,.95f,1)); font.draw(hud,"W / A / S / D or ARROW KEYS: MOVE     MOUSE: LOOK",w/2f-230,h/2f-53); font.draw(hud,"SHIFT: SPRINT     R: RESTART     ESC: RELEASE MOUSE",w/2f-210,h/2f-79); font.setColor(new Color(.2f,.9f,1f,1)); font.draw(hud,"Press H to close this guide",w/2f-113,h/2f-105); }
         if(won) { titleFont.setColor(new Color(1f,.72f,.18f,1)); titleFont.draw(hud,"LABYRINTH CLEARED",w/2f-190,h/2f+45); font.setColor(Color.WHITE); font.draw(hud,"THE LUMEN NETWORK IS ONLINE.  PRESS R TO RUN AGAIN.",w/2f-215,h/2f+8); }
         hud.end();
