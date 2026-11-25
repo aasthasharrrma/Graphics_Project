@@ -160,7 +160,11 @@ public final class LumenLabyrinth extends ApplicationAdapter {
     private boolean down(int first, int second) { return heldKeys.contains(first) || heldKeys.contains(second) || Gdx.input.isKeyPressed(first) || Gdx.input.isKeyPressed(second); }
     @Override public void render() {
         float dt=Math.min(Gdx.graphics.getDeltaTime(),.08f); input(dt); if(!won) elapsed+=dt; pulse+=dt;
-        for(Crystal c:crystals) if(!c.collected && camera.position.dst2(c.position)<2.25f) { c.collected=true; found++; }
+        // Pickups are judged on the maze floor plane, not from the camera's eye height.
+        for(Crystal c:crystals) {
+            float dx=camera.position.x-c.position.x, dz=camera.position.z-c.position.z;
+            if(!c.collected && dx*dx+dz*dz<3.25f) { c.collected=true; found++; }
+        }
         if(found==crystals.size) gateOpen=true;
         if(gateOpen && camera.position.dst2(exit)<4.2f) won=true;
         Gdx.gl.glClearColor(.002f,.005f,.02f,1); Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT|GL20.GL_DEPTH_BUFFER_BIT); drawStars();
