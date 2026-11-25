@@ -43,7 +43,7 @@ public final class LumenLabyrinth extends ApplicationAdapter {
     private Environment environment;
     private final Array<Model> ownedModels = new Array<>();
     private final Array<ModelInstance> world = new Array<>();
-    private Model wall, floor, crystalModel, gateBar, beaconModel, torchModel, pedestalModel;
+    private Model wall, floor, floorStrip, crystalModel, gateBar, beaconModel, torchModel, pedestalModel, sparkModel;
     private final Vector3 spawn = new Vector3();
     private final Vector3 exit = new Vector3();
     private final IntSet heldKeys = new IntSet();
@@ -89,11 +89,13 @@ public final class LumenLabyrinth extends ApplicationAdapter {
         ModelBuilder b = new ModelBuilder();
         wall = b.createBox(CELL, 3.6f, CELL, material(new Color(.10f,.18f,.34f,1), null), VertexAttributes.Usage.Position | VertexAttributes.Usage.Normal); ownedModels.add(wall);
         floor = b.createBox(CELL, .16f, CELL, material(new Color(.055f,.075f,.15f,1), null), VertexAttributes.Usage.Position | VertexAttributes.Usage.Normal); ownedModels.add(floor);
+        floorStrip = b.createBox(2.6f,.035f,.10f,material(new Color(.08f,.78f,1f,1),new Color(.02f,.35f,.72f,1)),VertexAttributes.Usage.Position|VertexAttributes.Usage.Normal); ownedModels.add(floorStrip);
         crystalModel = b.createCone(.72f, 2.05f, .72f, 6, material(new Color(.06f,.8f,1f,1), new Color(.02f,.65f,1f,1)), VertexAttributes.Usage.Position | VertexAttributes.Usage.Normal); ownedModels.add(crystalModel);
         gateBar = b.createBox(.2f, 3.0f, .2f, material(new Color(.34f,.05f,.44f,1), new Color(.3f,.01f,.45f,1)), VertexAttributes.Usage.Position | VertexAttributes.Usage.Normal); ownedModels.add(gateBar);
         beaconModel = b.createCylinder(1.15f, 3.4f, 1.15f, 8, material(new Color(1f,.68f,.12f,1), new Color(1f,.42f,.03f,1)), VertexAttributes.Usage.Position | VertexAttributes.Usage.Normal); ownedModels.add(beaconModel);
         torchModel = b.createSphere(.26f,.26f,.26f,10,10,material(new Color(.2f,.92f,1f,1),new Color(.05f,.7f,1f,1)),VertexAttributes.Usage.Position|VertexAttributes.Usage.Normal); ownedModels.add(torchModel);
         pedestalModel = b.createCylinder(1.32f,.34f,1.32f,12,material(new Color(.09f,.2f,.36f,1),new Color(.01f,.12f,.3f,1)),VertexAttributes.Usage.Position|VertexAttributes.Usage.Normal); ownedModels.add(pedestalModel);
+        sparkModel = b.createSphere(.11f,.11f,.11f,6,6,material(new Color(.3f,.94f,1f,1),new Color(.05f,.7f,1f,1)),VertexAttributes.Usage.Position|VertexAttributes.Usage.Normal); ownedModels.add(sparkModel);
     }
     private float wx(int x) { return MazeLayout.worldX(x); }
     private float wz(int z) { return MazeLayout.worldZ(z); }
@@ -102,6 +104,7 @@ public final class LumenLabyrinth extends ApplicationAdapter {
         for (int z=0; z<MAP.length; z++) for (int x=0; x<MAP[z].length(); x++) {
             char tile = MAP[z].charAt(x); float px=wx(x), pz=wz(z);
             add(floor, px, -.1f, pz);
+            if ((x*7+z*3)%4==0) add(floorStrip,px,.005f,pz);
             if (tile == '#') add(wall, px, 1.7f, pz);
             if (tile == 'S') spawn.set(px,EYE,pz);
             if (tile == 'E') { exit.set(px,0,pz); add(beaconModel, px,1.7f,pz); environment.add(new PointLight().set(new Color(1f,.35f,.06f,1),px,2.5f,pz,16f)); }
@@ -181,6 +184,7 @@ public final class LumenLabyrinth extends ApplicationAdapter {
         models.begin(camera); for(ModelInstance m:world) models.render(m,environment);
         for(Crystal c:crystals) if(!c.collected) {
             c.instance.transform.setToTranslation(c.position.x, 1.25f + MathUtils.sin(pulse*2+c.position.x)*.15f,c.position.z).rotate(Vector3.Y,pulse*75); models.render(c.instance,environment);
+            for(int i=0;i<c.sparks.length;i++) { float a=pulse*1.8f+i*52f+c.position.x; float r=.82f+(i%2)*.18f; c.sparks[i].transform.setToTranslation(c.position.x+MathUtils.cosDeg(a)*r,1.08f+(i%3)*.28f+MathUtils.sin(pulse*3+i)*.12f,c.position.z+MathUtils.sinDeg(a)*r); models.render(c.sparks[i],environment); }
         }
         if(!gateOpen) for(int i=-4;i<=4;i++) models.render(new ModelInstance(gateBar, exit.x+i*.22f,1.55f,exit.z-CELL*.52f),environment);
         models.end(); drawHud();
@@ -220,5 +224,5 @@ public final class LumenLabyrinth extends ApplicationAdapter {
     @Override public void pause() { heldKeys.clear(); }
     @Override public void resize(int w,int h){camera.viewportWidth=w;camera.viewportHeight=h;camera.update();}
     @Override public void dispose(){models.dispose();hud.dispose();uiShapes.dispose();font.dispose();titleFont.dispose();for(Model m:ownedModels)m.dispose();}
-    private final class Crystal { final Vector3 position; final ModelInstance instance; boolean collected; Crystal(float x,float z,Color color){position=new Vector3(x,0,z); instance=new ModelInstance(crystalModel); instance.materials.get(0).set(ColorAttribute.createDiffuse(color)); instance.materials.get(0).set(ColorAttribute.createEmissive(color));} }
+    private final class Crystal { final Vector3 position; final ModelInstance instance; final ModelInstance[] sparks = new ModelInstance[7]; boolean collected; Crystal(float x,float z,Color color){position=new Vector3(x,0,z); instance=new ModelInstance(crystalModel); instance.materials.get(0).set(ColorAttribute.createDiffuse(color)); instance.materials.get(0).set(ColorAttribute.createEmissive(color)); for(int i=0;i<sparks.length;i++){sparks[i]=new ModelInstance(sparkModel);sparks[i].materials.get(0).set(ColorAttribute.createDiffuse(color));sparks[i].materials.get(0).set(ColorAttribute.createEmissive(color));}} }
 }
