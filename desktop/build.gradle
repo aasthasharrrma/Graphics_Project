@@ -4,6 +4,11 @@ java { sourceCompatibility = JavaVersion.VERSION_21; targetCompatibility = JavaV
 
 application { mainClass = 'edu.utd.cs4361.lumen.desktop.DesktopLauncher' }
 
+// macOS requires GLFW/OpenGL initialization on the original JVM thread.
+tasks.named('run') {
+    jvmArgs '-XstartOnFirstThread'
+}
+
 dependencies {
     implementation project(':core')
     implementation "com.badlogicgames.gdx:gdx-backend-lwjgl3:$gdxVersion"
