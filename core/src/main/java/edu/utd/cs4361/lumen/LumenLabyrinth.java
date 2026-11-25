@@ -7,6 +7,7 @@ import com.badlogic.gdx.graphics.*;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
+import com.badlogic.gdx.InputAdapter;
 import com.badlogic.gdx.graphics.g3d.*;
 import com.badlogic.gdx.graphics.g3d.attributes.ColorAttribute;
 import com.badlogic.gdx.graphics.g3d.environment.DirectionalLight;
@@ -15,6 +16,7 @@ import com.badlogic.gdx.graphics.g3d.utils.ModelBuilder;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.Array;
+import com.badlogic.gdx.utils.IntSet;
 
 /**
  * A self-contained low-poly first-person puzzle game for CS4361.
@@ -49,6 +51,8 @@ public final class LumenLabyrinth extends ApplicationAdapter {
     private final Array<Crystal> crystals = new Array<>();
     private Model wall, floor, crystalModel, gateBar, beaconModel, torchModel;
     private final Vector3 spawn = new Vector3(), exit = new Vector3();
+    private final IntSet heldKeys = new IntSet();
+    private final float[][] stars = new float[76][3];
     private float yaw = 180, pitch = 0, elapsed, pulse;
     private int found;
     private boolean gateOpen, won, showHelp = true;
@@ -62,6 +66,12 @@ public final class LumenLabyrinth extends ApplicationAdapter {
         environment.set(new ColorAttribute(ColorAttribute.AmbientLight, .28f, .31f, .44f, 1));
         environment.add(new DirectionalLight().set(.48f, .55f, .82f, -1f, -1f, -.35f));
         buildAssets(); buildMaze(); reset();
+        // Event-based keys make controls reliable on macOS; polling remains a fallback below.
+        Gdx.input.setInputProcessor(new InputAdapter() {
+            @Override public boolean keyDown(int keycode) { heldKeys.add(keycode); return false; }
+            @Override public boolean keyUp(int keycode) { heldKeys.remove(keycode); return false; }
+        });
+        for (int i=0; i<stars.length; i++) { stars[i][0]=(i*73%997)/997f; stars[i][1]=(i*191%991)/991f; stars[i][2]=1f+(i%3); }
         // Start with a visible cursor so the onboarding card can ask for an explicit click.
         Gdx.input.setCursorCatched(false);
     }
@@ -139,22 +149,29 @@ public final class LumenLabyrinth extends ApplicationAdapter {
         Vector3 forward = new Vector3(0,0,-1).rotate(Vector3.Y,yaw), right = new Vector3(1,0,0).rotate(Vector3.Y,yaw);
         float speed=(Gdx.input.isKeyPressed(Input.Keys.SHIFT_LEFT)?7.5f:4.5f)*dt;
         float dx=0,dz=0;
-        if(Gdx.input.isKeyPressed(Input.Keys.W) || Gdx.input.isKeyPressed(Input.Keys.UP)) {dx+=forward.x*speed;dz+=forward.z*speed;}
-        if(Gdx.input.isKeyPressed(Input.Keys.S) || Gdx.input.isKeyPressed(Input.Keys.DOWN)) {dx-=forward.x*speed;dz-=forward.z*speed;}
-        if(Gdx.input.isKeyPressed(Input.Keys.A) || Gdx.input.isKeyPressed(Input.Keys.LEFT)) {dx-=right.x*speed;dz-=right.z*speed;}
-        if(Gdx.input.isKeyPressed(Input.Keys.D) || Gdx.input.isKeyPressed(Input.Keys.RIGHT)) {dx+=right.x*speed;dz+=right.z*speed;}
+        if(down(Input.Keys.W,Input.Keys.UP)) {dx+=forward.x*speed;dz+=forward.z*speed;}
+        if(down(Input.Keys.S,Input.Keys.DOWN)) {dx-=forward.x*speed;dz-=forward.z*speed;}
+        if(down(Input.Keys.A,Input.Keys.LEFT)) {dx-=right.x*speed;dz-=right.z*speed;}
+        if(down(Input.Keys.D,Input.Keys.RIGHT)) {dx+=right.x*speed;dz+=right.z*speed;}
         move(dx,dz); updateCamera();
     }
+    private boolean down(int first, int second) { return heldKeys.contains(first) || heldKeys.contains(second) || Gdx.input.isKeyPressed(first) || Gdx.input.isKeyPressed(second); }
     @Override public void render() {
         float dt=Math.min(Gdx.graphics.getDeltaTime(),.08f); input(dt); if(!won) elapsed+=dt; pulse+=dt;
         for(Crystal c:crystals) if(!c.collected && camera.position.dst2(c.position)<2.25f) { c.collected=true; found++; }
         if(found==crystals.size) gateOpen=true;
         if(gateOpen && camera.position.dst2(exit)<4.2f) won=true;
-        Gdx.gl.glClearColor(.005f,.008f,.025f,1); Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT|GL20.GL_DEPTH_BUFFER_BIT);
+        Gdx.gl.glClearColor(.002f,.005f,.02f,1); Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT|GL20.GL_DEPTH_BUFFER_BIT); drawStars();
         models.begin(camera); for(ModelInstance m:world) models.render(m,environment);
         for(Crystal c:crystals) if(!c.collected) { c.instance.transform.setToTranslation(c.position.x, 1.2f + MathUtils.sin(pulse*2+c.position.x)*.15f,c.position.z).rotate(Vector3.Y,pulse*75); models.render(c.instance,environment); }
         if(!gateOpen) for(int i=-4;i<=4;i++) { ModelInstance bar=new ModelInstance(gateBar, exit.x+i*.22f,1.55f,exit.z-CELL*.52f); models.render(bar,environment); }
         models.end(); drawHud();
+    }
+    private void drawStars() {
+        float w=Gdx.graphics.getWidth(),h=Gdx.graphics.getHeight();
+        uiShapes.setProjectionMatrix(new com.badlogic.gdx.math.Matrix4().setToOrtho2D(0,0,w,h)); uiShapes.begin(ShapeRenderer.ShapeType.Filled);
+        for (float[] star:stars) { float shimmer=.55f+.45f*MathUtils.sin(pulse*1.7f+star[0]*30); uiShapes.setColor(.38f,.74f,1f,shimmer); uiShapes.circle(star[0]*w,star[1]*h,star[2]); }
+        uiShapes.end();
     }
     private void drawHud() {
         float w=Gdx.graphics.getWidth(),h=Gdx.graphics.getHeight();
