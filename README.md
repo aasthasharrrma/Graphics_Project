@@ -1,7 +1,7 @@
 # Lumen Labyrinth
 
 **CS4361 Computer Graphics - Team 11**
-**Project coordinator / integration / HUD:** Aastha Sharma
+
 
 Lumen Labyrinth is a polished first-person, low-poly 3D puzzle game built in Java with libGDX and OpenGL. Explore a neon-lit maze, collect five Lumen Crystals, unlock the final gate, and reach the exit beacon before the clock keeps climbing.
 
