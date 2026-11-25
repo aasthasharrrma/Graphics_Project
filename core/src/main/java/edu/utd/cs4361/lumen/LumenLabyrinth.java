@@ -124,7 +124,9 @@ public final class LumenLabyrinth extends ApplicationAdapter {
         updateCamera();
     }
     private void updateCamera() {
-        tmpDir.set(0,0,-1).rotate(Vector3.Y, yaw);
+        // Scale the horizontal part by cos(pitch) so the view angle matches the pitch value exactly.
+        float horizontal = MathUtils.cosDeg(pitch);
+        tmpDir.set(0,0,-1).rotate(Vector3.Y, yaw).scl(horizontal);
         tmpDir.y = MathUtils.sinDeg(pitch); camera.direction.set(tmpDir.nor()); camera.up.set(Vector3.Y); camera.update();
     }
     private boolean solid(float x, float z) {
@@ -133,9 +135,9 @@ public final class LumenLabyrinth extends ApplicationAdapter {
     }
     private void move(float dx, float dz) {
         float nx=camera.position.x+dx, nz=camera.position.z+dz;
-        if (!solid(nx + Math.signum(dx)*PLAYER_RADIUS, camera.position.z)) camera.position.x=nx;
+        if (!solid(nx + Math.signum(dx)*PLAYER_RADIUS, camera.position.z) && !solid(nx + Math.signum(dx)*PLAYER_RADIUS, camera.position.z+PLAYER_RADIUS) && !solid(nx + Math.signum(dx)*PLAYER_RADIUS, camera.position.z-PLAYER_RADIUS)) camera.position.x=nx;
         boolean crossingLockedGate = !gateOpen && camera.position.z < exit.z-CELL*.52f && nz+PLAYER_RADIUS >= exit.z-CELL*.52f && Math.abs(camera.position.x-exit.x) < CELL*.5f;
-        if (!crossingLockedGate && !solid(camera.position.x, nz + Math.signum(dz)*PLAYER_RADIUS)) camera.position.z=nz;
+        if (!crossingLockedGate && !solid(camera.position.x, nz + Math.signum(dz)*PLAYER_RADIUS) && !solid(camera.position.x+PLAYER_RADIUS, nz + Math.signum(dz)*PLAYER_RADIUS) && !solid(camera.position.x-PLAYER_RADIUS, nz + Math.signum(dz)*PLAYER_RADIUS)) camera.position.z=nz;
     }
     private void input(float dt) {
         if (Gdx.input.isKeyJustPressed(Input.Keys.H)) showHelp=!showHelp;
@@ -157,6 +159,9 @@ public final class LumenLabyrinth extends ApplicationAdapter {
         if(down(Input.Keys.S,Input.Keys.DOWN)) {dx-=forward.x*speed;dz-=forward.z*speed;}
         if(down(Input.Keys.A,Input.Keys.LEFT)) {dx-=right.x*speed;dz-=right.z*speed;}
         if(down(Input.Keys.D,Input.Keys.RIGHT)) {dx+=right.x*speed;dz+=right.z*speed;}
+        // Normalise so diagonal movement is not ~41% faster than straight movement.
+        float len=(float)Math.sqrt(dx*dx+dz*dz);
+        if(len>speed) { dx=dx/len*speed; dz=dz/len*speed; }
         if(dx!=0||dz!=0) move(dx,dz);
         updateCamera();
     }
