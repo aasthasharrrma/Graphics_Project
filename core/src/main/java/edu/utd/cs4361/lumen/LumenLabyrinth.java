@@ -47,6 +47,7 @@ public final class LumenLabyrinth extends ApplicationAdapter {
     private final Vector3 spawn = new Vector3();
     private final Vector3 exit = new Vector3();
     private final IntSet heldKeys = new IntSet();
+    private final Array<ModelInstance> gateBars = new Array<>();
     private final Matrix4 screenProjection = new Matrix4();
     private final Vector3 tmpForward = new Vector3(), tmpRight = new Vector3();
     private final Vector3 tmpDir = new Vector3();
@@ -111,7 +112,8 @@ public final class LumenLabyrinth extends ApplicationAdapter {
         }
         // A trail of cyan lamp-orbs makes the route readable even when the player is new to the maze.
         for (int[] t : MazeLayout.TORCHES) addTorch(t[0], t[1]);
-        // Gate bars are drawn straight from render() for now.
+        // Gate bars are created once here instead of every frame in render().
+        for (int i=-4;i<=4;i++) gateBars.add(new ModelInstance(gateBar, exit.x+i*.22f,1.55f,exit.z-CELL*.52f));
         // Five deliberately positioned landmarks create a readable route through the maze.
         for (int i = 0; i < MazeLayout.CRYSTALS.length; i++) addCrystal(MazeLayout.CRYSTALS[i][0], MazeLayout.CRYSTALS[i][1], CRYSTAL_COLORS[i]);
     }
@@ -186,7 +188,7 @@ public final class LumenLabyrinth extends ApplicationAdapter {
             c.instance.transform.setToTranslation(c.position.x, 1.25f + MathUtils.sin(pulse*2+c.position.x)*.15f,c.position.z).rotate(Vector3.Y,pulse*75); models.render(c.instance,environment);
             for(int i=0;i<c.sparks.length;i++) { float a=pulse*1.8f+i*52f+c.position.x; float r=.82f+(i%2)*.18f; c.sparks[i].transform.setToTranslation(c.position.x+MathUtils.cosDeg(a)*r,1.08f+(i%3)*.28f+MathUtils.sin(pulse*3+i)*.12f,c.position.z+MathUtils.sinDeg(a)*r); models.render(c.sparks[i],environment); }
         }
-        if(!gateOpen) for(int i=-4;i<=4;i++) models.render(new ModelInstance(gateBar, exit.x+i*.22f,1.55f,exit.z-CELL*.52f),environment);
+        if(!gateOpen) for(ModelInstance bar:gateBars) models.render(bar,environment);
         models.end(); drawHud();
     }
     private void drawStars() {
