@@ -51,7 +51,7 @@ public final class LumenLabyrinth extends ApplicationAdapter {
     private final Vector3 tmpForward = new Vector3(), tmpRight = new Vector3();
     private final Vector3 tmpDir = new Vector3();
     private final float[][] stars = new float[76][3];
-    private float yaw = 180, pitch = 0, elapsed, pulse, banner;
+    private float yaw = 180, pitch = 0, elapsed, pulse;
     private int found;
     private boolean gateOpen, won, showHelp = true;
     @Override public void create() {
@@ -170,11 +170,11 @@ public final class LumenLabyrinth extends ApplicationAdapter {
     }
     private boolean down(int first, int second) { return heldKeys.contains(first) || heldKeys.contains(second) || Gdx.input.isKeyPressed(first) || Gdx.input.isKeyPressed(second); }
     @Override public void render() {
-        float dt=Math.min(Gdx.graphics.getDeltaTime(),.08f); input(dt); if(!won) elapsed+=dt; pulse+=dt; if(banner>0) banner-=dt;
+        float dt=Math.min(Gdx.graphics.getDeltaTime(),.08f); input(dt); if(!won) elapsed+=dt; pulse+=dt;
         // Pickups are judged on the maze floor plane, not from the camera's eye height.
         for(Crystal c:crystals) {
             float dx=camera.position.x-c.position.x, dz=camera.position.z-c.position.z;
-            if(!c.collected && dx*dx+dz*dz<3.25f) { c.collected=true; found++; banner=1.4f; }
+            if(!c.collected && dx*dx+dz*dz<3.25f) { c.collected=true; found++; }
         }
         if(found==crystals.size && !gateOpen) { gateOpen=true; }
         // Judge the exit on the floor plane like crystals (the camera is at eye height, the beacon at y=0).
@@ -203,7 +203,6 @@ public final class LumenLabyrinth extends ApplicationAdapter {
         uiShapes.setColor(.02f,.09f,.18f,1); uiShapes.rect(42,h-132,260,8); uiShapes.setColor(.08f,.86f,1f,1); uiShapes.rect(42,h-132,260f*found/crystals.size,8);
         uiShapes.setColor(.015f,.025f,.065f,.88f); uiShapes.rect(22,20,Math.min(w-44,620),42); uiShapes.setColor(.04f,.12f,.25f,.9f); uiShapes.rect(w/2f-18,h/2f-2,36,4); uiShapes.rect(w/2f-2,h/2f-18,4,36);
         if(showHelp && !won) { uiShapes.setColor(.01f,.025f,.07f,.94f); uiShapes.rect(w/2f-265,h/2f-120,530,170); uiShapes.setColor(.08f,.82f,1f,.95f); uiShapes.rect(w/2f-265,h/2f+46,530,4); }
-        if(banner>0) { uiShapes.setColor(.01f,.05f,.12f,.85f); uiShapes.rect(w/2f-190,h/2f+70,380,54); }
         if(won) {
             uiShapes.setColor(.01f,.02f,.07f,.94f); uiShapes.rect(w/2f-260,h/2f-90,520,180);
             uiShapes.setColor(1f,.72f,.18f,.95f); uiShapes.rect(w/2f-260,h/2f+86,520,4);
@@ -213,7 +212,6 @@ public final class LumenLabyrinth extends ApplicationAdapter {
         font.setColor(Color.WHITE); font.draw(hud,"LUMEN CRYSTALS",42,h-111); font.setColor(.22f,.9f,1f,1); font.draw(hud,found+" / "+crystals.size,244,h-111);
         font.setColor(Color.WHITE); font.draw(hud,"MISSION TIME   "+clock(elapsed),42,h-154);
         font.setColor(gateOpen?new Color(1f,.78f,.18f,1):new Color(.9f,.35f,1f,1)); font.draw(hud,gateOpen?"GATE OPEN - HEAD FOR THE BEACON":"PRIMARY OBJECTIVE  COLLECT ALL "+crystals.size+" CRYSTALS",42,47); font.setColor(Color.WHITE);
-        if(banner>0) { font.setColor(new Color(1f,.85f,.3f,1)); font.draw(hud,"CRYSTAL COLLECTED!",w/2f-88,h/2f+96); }
         if(showHelp && !won) { titleFont.setColor(new Color(.28f,.91f,1f,1)); titleFont.draw(hud,"WELCOME, EXPLORER",w/2f-211,h/2f+11); font.setColor(Color.WHITE); font.draw(hud,"CLICK THE GAME WINDOW TO CAPTURE YOUR MOUSE",w/2f-214,h/2f-25); font.setColor(new Color(.64f,.77f,.95f,1)); font.draw(hud,"W / A / S / D or ARROW KEYS: MOVE     MOUSE: LOOK",w/2f-230,h/2f-53); font.draw(hud,"SHIFT: SPRINT   R: RESTART   M: MUTE   ESC: RELEASE MOUSE",w/2f-236,h/2f-79); font.setColor(new Color(.2f,.9f,1f,1)); font.draw(hud,"Press H to close this guide",w/2f-113,h/2f-105); }
         if(won) { titleFont.setColor(new Color(1f,.72f,.18f,1)); titleFont.draw(hud,"LABYRINTH CLEARED",w/2f-190,h/2f+105); font.setColor(Color.WHITE); font.draw(hud,"PRESS R TO RUN AGAIN",w/2f-92,h/2f+55); }
         hud.end();
