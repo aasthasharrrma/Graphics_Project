@@ -7,6 +7,8 @@ application { mainClass = 'edu.utd.cs4361.lumen.desktop.DesktopLauncher' }
 // macOS requires GLFW/OpenGL initialization on the original JVM thread.
 tasks.named('run') {
     jvmArgs '-XstartOnFirstThread'
+    // ./gradlew :desktop:run -Pcapture=docs/screenshots renders the screenshot tour and exits.
+    if (project.hasProperty('capture')) systemProperty 'lumen.capture', rootProject.file(project.property('capture')).absolutePath
 }
 
 dependencies {
@@ -14,4 +16,35 @@ dependencies {
     implementation "com.badlogicgames.gdx:gdx-backend-lwjgl3:$gdxVersion"
     runtimeOnly "com.badlogicgames.gdx:gdx-platform:$gdxVersion:natives-desktop"
     runtimeOnly "com.badlogicgames.gdx:gdx-freetype-platform:$gdxVersion:natives-desktop"
+}
+
+// ---------------------------------------------------------------------------
+// Release packaging (Rithika): ./gradlew :desktop:dist
+//   desktop/build/dist/LumenLabyrinth.jar           single runnable jar
+//   desktop/build/dist/LumenLabyrinth-Team11.zip    jar + launch scripts + README
+// ---------------------------------------------------------------------------
+tasks.register('releaseJar', Jar) {
+    group = 'distribution'
+    description = 'Builds one self-contained runnable jar.'
+    archiveFileName = 'LumenLabyrinth.jar'
+    destinationDirectory = layout.buildDirectory.dir('dist')
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    manifest { attributes 'Main-Class': application.mainClass.get(), 'Implementation-Title': 'Lumen Labyrinth', 'Implementation-Version': '1.0' }
+    from sourceSets.main.output
+    dependsOn configurations.runtimeClasspath
+    from { configurations.runtimeClasspath.collect { it.isDirectory() ? it : zipTree(it) } }
+    exclude 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA', 'META-INF/INDEX.LIST'
+}
+
+tasks.register('dist', Zip) {
+    group = 'distribution'
+    description = 'Packages the runnable jar, launch scripts and README into a zip for players.'
+    dependsOn 'releaseJar'
+    archiveFileName = 'LumenLabyrinth-Team11.zip'
+    destinationDirectory = layout.buildDirectory.dir('dist')
+    into('LumenLabyrinth') {
+        from(layout.buildDirectory.file('dist/LumenLabyrinth.jar'))
+        from(rootProject.file('release')) { filePermissions { unix(0755) } }
+        from(rootProject.file('README.md'))
+    }
 }
