@@ -5,6 +5,7 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.graphics.*;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
+import com.badlogic.gdx.graphics.g2d.freetype.FreeTypeFontGenerator;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.graphics.g3d.*;
@@ -40,6 +41,7 @@ public final class LumenLabyrinth extends ApplicationAdapter {
     private ShapeRenderer uiShapes;
     private BitmapFont font;
     private BitmapFont titleFont;
+    private BitmapFont guideFont;
     private Environment environment;
     private final Array<Model> ownedModels = new Array<>();
     private final Array<ModelInstance> world = new Array<>();
@@ -59,8 +61,24 @@ public final class LumenLabyrinth extends ApplicationAdapter {
         DefaultShader.Config shaderConfig = new DefaultShader.Config();
         shaderConfig.numPointLights = MAX_POINT_LIGHTS;
         models = new ModelBatch(new DefaultShaderProvider(shaderConfig)); hud = new SpriteBatch(); uiShapes = new ShapeRenderer();
-        font = new BitmapFont(); font.getData().setScale(1.08f);
-        titleFont = new BitmapFont(); titleFont.getData().setScale(2.5f);
+        // Generate the HUD fonts at the back buffer's real pixel density instead of
+        // stretching libGDX's 15px atlas, which made the welcome guide text blurry on
+        // Retina displays, fullscreen or resized to anything smaller.
+        float density = Gdx.graphics.getBackBufferWidth() / (float) Gdx.graphics.getWidth();
+        FreeTypeFontGenerator fontGenerator = new FreeTypeFontGenerator(Gdx.files.internal("fonts/DejaVuSans.ttf"));
+        FreeTypeFontGenerator.FreeTypeFontParameter fontParams = new FreeTypeFontGenerator.FreeTypeFontParameter();
+        fontParams.size = Math.round(15 * density);
+        font = fontGenerator.generateFont(fontParams);
+        font.getData().setScale(1.08f / density);
+        fontParams.size = Math.round(15 * 2.5f * density);
+        titleFont = fontGenerator.generateFont(fontParams);
+        titleFont.getData().setScale(1f / density);
+        // A smaller size for the control lines on the welcome card, so the longest
+        // line stays inside the card instead of spilling past its right edge.
+        fontParams.size = Math.round(13 * density);
+        guideFont = fontGenerator.generateFont(fontParams);
+        guideFont.getData().setScale(1f / density);
+        fontGenerator.dispose();
         camera = new PerspectiveCamera(72, Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
         // libGDX leaves the near plane at 0 here, so hugging a wall could slice the box
         // open and show the corridors behind it. Keep the whole near rectangle inside the
@@ -204,7 +222,7 @@ public final class LumenLabyrinth extends ApplicationAdapter {
         uiShapes.setColor(.015f,.035f,.09f,.91f); uiShapes.rect(22,h-174,310,152); uiShapes.setColor(.08f,.82f,1f,.9f); uiShapes.rect(22,h-27,310,3);
         uiShapes.setColor(.02f,.09f,.18f,1); uiShapes.rect(42,h-132,260,8); uiShapes.setColor(.08f,.86f,1f,1); uiShapes.rect(42,h-132,260f*found/crystals.size,8);
         uiShapes.setColor(.015f,.025f,.065f,.88f); uiShapes.rect(22,20,Math.min(w-44,620),42); uiShapes.setColor(.04f,.12f,.25f,.9f); uiShapes.rect(w/2f-18,h/2f-2,36,4); uiShapes.rect(w/2f-2,h/2f-18,4,36);
-        if(showHelp && !won) { uiShapes.setColor(.01f,.025f,.07f,.94f); uiShapes.rect(w/2f-265,h/2f-120,530,170); uiShapes.setColor(.08f,.82f,1f,.95f); uiShapes.rect(w/2f-265,h/2f+46,530,4); }
+        if(showHelp && !won) { uiShapes.setColor(.01f,.025f,.07f,.94f); uiShapes.rect(w/2f-265,h/2f-140,530,210); uiShapes.setColor(.08f,.82f,1f,.95f); uiShapes.rect(w/2f-265,h/2f+66,530,4); }
         if(won) {
             uiShapes.setColor(.01f,.02f,.07f,.94f); uiShapes.rect(w/2f-260,h/2f-90,520,180);
             uiShapes.setColor(1f,.72f,.18f,.95f); uiShapes.rect(w/2f-260,h/2f+86,520,4);
@@ -214,7 +232,7 @@ public final class LumenLabyrinth extends ApplicationAdapter {
         font.setColor(Color.WHITE); font.draw(hud,"LUMEN CRYSTALS",42,h-111); font.setColor(.22f,.9f,1f,1); font.draw(hud,found+" / "+crystals.size,244,h-111);
         font.setColor(Color.WHITE); font.draw(hud,"MISSION TIME   "+clock(elapsed),42,h-154);
         font.setColor(gateOpen?new Color(1f,.78f,.18f,1):new Color(.9f,.35f,1f,1)); font.draw(hud,gateOpen?"GATE OPEN - HEAD FOR THE BEACON":"PRIMARY OBJECTIVE  COLLECT ALL "+crystals.size+" CRYSTALS",42,47); font.setColor(Color.WHITE);
-        if(showHelp && !won) { titleFont.setColor(new Color(.28f,.91f,1f,1)); titleFont.draw(hud,"WELCOME, EXPLORER",w/2f-211,h/2f+11); font.setColor(Color.WHITE); font.draw(hud,"CLICK THE GAME WINDOW TO CAPTURE YOUR MOUSE",w/2f-214,h/2f-25); font.setColor(new Color(.64f,.77f,.95f,1)); font.draw(hud,"W / A / S / D or ARROW KEYS: MOVE     MOUSE: LOOK",w/2f-230,h/2f-53); font.draw(hud,"SHIFT: SPRINT   R: RESTART   M: MUTE   ESC: RELEASE MOUSE",w/2f-236,h/2f-79); font.setColor(new Color(.2f,.9f,1f,1)); font.draw(hud,"Press H to close this guide",w/2f-113,h/2f-105); }
+        if(showHelp && !won) { titleFont.setColor(new Color(.28f,.91f,1f,1)); titleFont.draw(hud,"WELCOME, EXPLORER",w/2f-211,h/2f+30); font.setColor(Color.WHITE); font.draw(hud,"CLICK THE GAME WINDOW TO CAPTURE YOUR MOUSE",w/2f-214,h/2f-2); guideFont.setColor(new Color(.64f,.77f,.95f,1)); guideFont.draw(hud,"W / A / S / D or ARROW KEYS: MOVE     MOUSE: LOOK",w/2f-230,h/2f-38); guideFont.draw(hud,"SHIFT: SPRINT   R: RESTART   M: MUTE   ESC: RELEASE MOUSE",w/2f-236,h/2f-74); guideFont.setColor(new Color(.2f,.9f,1f,1)); guideFont.draw(hud,"Press H to close this guide",w/2f-88,h/2f-110); }
         if(won) { titleFont.setColor(new Color(1f,.72f,.18f,1)); titleFont.draw(hud,"LABYRINTH CLEARED",w/2f-190,h/2f+105); font.setColor(Color.WHITE); font.draw(hud,"PRESS R TO RUN AGAIN",w/2f-92,h/2f+55); }
         hud.end();
     }
@@ -223,6 +241,6 @@ public final class LumenLabyrinth extends ApplicationAdapter {
     public void releaseInput() { heldKeys.clear(); Gdx.input.setCursorCatched(false); }
     @Override public void pause() { heldKeys.clear(); }
     @Override public void resize(int w,int h){camera.viewportWidth=w;camera.viewportHeight=h;camera.update();}
-    @Override public void dispose(){models.dispose();hud.dispose();uiShapes.dispose();font.dispose();titleFont.dispose();for(Model m:ownedModels)m.dispose();}
+    @Override public void dispose(){models.dispose();hud.dispose();uiShapes.dispose();font.dispose();titleFont.dispose();guideFont.dispose();for(Model m:ownedModels)m.dispose();}
     private final class Crystal { final Vector3 position; final ModelInstance instance; final ModelInstance[] sparks = new ModelInstance[7]; boolean collected; Crystal(float x,float z,Color color){position=new Vector3(x,0,z); instance=new ModelInstance(crystalModel); instance.materials.get(0).set(ColorAttribute.createDiffuse(color)); instance.materials.get(0).set(ColorAttribute.createEmissive(color)); for(int i=0;i<sparks.length;i++){sparks[i]=new ModelInstance(sparkModel);sparks[i].materials.get(0).set(ColorAttribute.createDiffuse(color));sparks[i].materials.get(0).set(ColorAttribute.createEmissive(color));}} }
 }
