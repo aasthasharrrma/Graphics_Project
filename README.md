@@ -44,6 +44,15 @@ Creates `desktop/build/dist/LumenLabyrinth-Team11.zip` containing a single runna
 
 Runs the automated level checks (reachability, map bounds, collision grid mapping, balance). See [docs/TEST_PLAN.md](docs/TEST_PLAN.md) for the manual playtest checklist and [docs/BUG_LOG.md](docs/BUG_LOG.md) for tracked bugs.
 
+## Screenshots
+
+| | |
+| --- | --- |
+| ![First crystal](docs/screenshots/02-first-crystal.png) | ![Overhead view of the maze](docs/screenshots/05-overhead.png) |
+| ![Locked gate](docs/screenshots/04-locked-gate.png) | ![Level cleared](docs/screenshots/07-cleared.png) |
+
+Regenerate with `./gradlew :desktop:run -Pcapture=docs/screenshots`.
+
 ## Graphics and interaction highlights
 
 - Perspective first-person camera with mouse look and keyboard movement

@@ -70,8 +70,9 @@ Run `./gradlew :desktop:run` and go through each line. Mark ✅ / ❌ and log an
 ## 3. Balance targets
 
 Shortest full route (spawn → 5 crystals in order → exit) is **95 cells ≈ 380
-world units**, about **85 seconds** at walking speed. Playtesters who did not
-know the maze took 2–3 minutes. The completion rating is tuned around that:
+world units**, about **85 seconds** at walking speed. Our target for a
+first-time player who has to explore is 2–3 minutes. The completion rating is
+tuned around those two numbers (re-check them after peer playtests):
 
 | Rating | Time |
 | --- | --- |

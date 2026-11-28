@@ -4,7 +4,7 @@ package edu.utd.cs4361.lumen;
  * Completion rating and speed bonus.
  *
  * <p>Tuned from the shortest full route (95 cells, roughly 85 s at walking
- * speed) and playtests where first-time players finished in 2–3 minutes. See
+ * speed) and a 2–3 minute target for first-time players who must explore. See
  * docs/TEST_PLAN.md, "Balance targets".</p>
  */
 public final class RunRating {
