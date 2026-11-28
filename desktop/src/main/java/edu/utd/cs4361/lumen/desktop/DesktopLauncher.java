@@ -8,6 +8,7 @@ import edu.utd.cs4361.lumen.LumenLabyrinth;
 /** Desktop entry point for CS4361 Team 11's Lumen Labyrinth. */
 public final class DesktopLauncher {
     public static void main(String[] args) {
+        if (MacStartup.relaunchIfNeeded(args)) return;
         LumenLabyrinth game = new LumenLabyrinth();
         Lwjgl3ApplicationConfiguration config = new Lwjgl3ApplicationConfiguration();
         config.setTitle("Lumen Labyrinth | Team 11");
