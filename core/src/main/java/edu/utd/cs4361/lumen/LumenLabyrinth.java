@@ -12,8 +12,11 @@ import com.badlogic.gdx.graphics.g3d.*;
 import com.badlogic.gdx.graphics.g3d.attributes.ColorAttribute;
 import com.badlogic.gdx.graphics.g3d.environment.DirectionalLight;
 import com.badlogic.gdx.graphics.g3d.environment.PointLight;
+import com.badlogic.gdx.graphics.g3d.shaders.DefaultShader;
+import com.badlogic.gdx.graphics.g3d.utils.DefaultShaderProvider;
 import com.badlogic.gdx.graphics.g3d.utils.ModelBuilder;
 import com.badlogic.gdx.math.MathUtils;
+import com.badlogic.gdx.math.Matrix4;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.IntSet;
@@ -24,6 +27,8 @@ import com.badlogic.gdx.utils.IntSet;
  */
 public final class LumenLabyrinth extends ApplicationAdapter {
     private static final float CELL = MazeLayout.CELL, EYE = 1.65f, PLAYER_RADIUS = .42f;
+    /** libGDX's default shader only lights 5 point lights; the level uses 13 (exit + 7 lamps + 5 crystals). */
+    private static final int MAX_POINT_LIGHTS = 16;
     private static final String[] MAP = MazeLayout.MAP;
     private static final Color[] CRYSTAL_COLORS = {
         new Color(.05f,.95f,1f,1), new Color(.2f,.5f,1f,1), new Color(.2f,1f,.67f,1),
@@ -42,13 +47,18 @@ public final class LumenLabyrinth extends ApplicationAdapter {
     private Model wall, floor, floorStrip, crystalModel, gateBar, beaconModel, torchModel, pedestalModel, sparkModel;
     private final Vector3 spawn = new Vector3(), exit = new Vector3();
     private final IntSet heldKeys = new IntSet();
+    private final Array<ModelInstance> gateBars = new Array<>();
+    private final Matrix4 screenProjection = new Matrix4();
+    private final Vector3 tmpForward = new Vector3(), tmpRight = new Vector3(), tmpDir = new Vector3();
     private final float[][] stars = new float[76][3];
     private float yaw = 180, pitch = 0, elapsed, pulse;
     private int found;
     private boolean gateOpen, won, showHelp = true;
 
     @Override public void create() {
-        models = new ModelBatch(); hud = new SpriteBatch(); uiShapes = new ShapeRenderer();
+        DefaultShader.Config shaderConfig = new DefaultShader.Config();
+        shaderConfig.numPointLights = MAX_POINT_LIGHTS;
+        models = new ModelBatch(new DefaultShaderProvider(shaderConfig)); hud = new SpriteBatch(); uiShapes = new ShapeRenderer();
         font = new BitmapFont(); font.getData().setScale(1.08f);
         titleFont = new BitmapFont(); titleFont.getData().setScale(2.5f);
         camera = new PerspectiveCamera(72, Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
@@ -98,6 +108,8 @@ public final class LumenLabyrinth extends ApplicationAdapter {
         // A trail of cyan lamp-orbs makes the route readable even when the player is new to the maze.
         for (int[] t : MazeLayout.TORCHES) addTorch(t[0], t[1]);
         // Five deliberately positioned landmarks create a readable route through the maze.
+        // Gate bars are created once here instead of every frame in render().
+        for (int i=-4;i<=4;i++) gateBars.add(new ModelInstance(gateBar, exit.x+i*.22f,1.55f,exit.z-CELL*.52f));
         for (int i = 0; i < MazeLayout.CRYSTALS.length; i++) addCrystal(MazeLayout.CRYSTALS[i][0], MazeLayout.CRYSTALS[i][1], CRYSTAL_COLORS[i]);
     }
     private void addCrystal(int x, int z, Color color) {
@@ -112,8 +124,10 @@ public final class LumenLabyrinth extends ApplicationAdapter {
         updateCamera();
     }
     private void updateCamera() {
-        Vector3 direction = new Vector3(0,0,-1).rotate(Vector3.Y, yaw);
-        direction.y = MathUtils.sinDeg(pitch); direction.nor(); camera.direction.set(direction); camera.up.set(Vector3.Y); camera.update();
+        // Scale the horizontal part by cos(pitch) so the view angle matches the pitch value exactly.
+        float horizontal = MathUtils.cosDeg(pitch);
+        tmpDir.set(0,0,-1).rotate(Vector3.Y, yaw).scl(horizontal);
+        tmpDir.y = MathUtils.sinDeg(pitch); camera.direction.set(tmpDir.nor()); camera.up.set(Vector3.Y); camera.update();
     }
     private boolean solid(float x, float z) {
         // Grid lookup lives in MazeLayout so the mapping is covered by unit tests.
@@ -137,14 +151,19 @@ public final class LumenLabyrinth extends ApplicationAdapter {
             yaw -= Gdx.input.getDeltaX()*.16f;
             pitch = MathUtils.clamp(pitch-Gdx.input.getDeltaY()*.12f,-72,72);
         }
-        Vector3 forward = new Vector3(0,0,-1).rotate(Vector3.Y,yaw), right = new Vector3(1,0,0).rotate(Vector3.Y,yaw);
-        float speed=(Gdx.input.isKeyPressed(Input.Keys.SHIFT_LEFT)?7.5f:4.5f)*dt;
+        Vector3 forward = tmpForward.set(0,0,-1).rotate(Vector3.Y,yaw), right = tmpRight.set(1,0,0).rotate(Vector3.Y,yaw);
+        boolean sprint = down(Input.Keys.SHIFT_LEFT, Input.Keys.SHIFT_RIGHT);
+        float speed=(sprint?7.5f:4.5f)*dt;
         float dx=0,dz=0;
         if(down(Input.Keys.W,Input.Keys.UP)) {dx+=forward.x*speed;dz+=forward.z*speed;}
         if(down(Input.Keys.S,Input.Keys.DOWN)) {dx-=forward.x*speed;dz-=forward.z*speed;}
         if(down(Input.Keys.A,Input.Keys.LEFT)) {dx-=right.x*speed;dz-=right.z*speed;}
         if(down(Input.Keys.D,Input.Keys.RIGHT)) {dx+=right.x*speed;dz+=right.z*speed;}
-        move(dx,dz); updateCamera();
+        // Normalise so diagonal movement is not ~41% faster than straight movement.
+        float len=(float)Math.sqrt(dx*dx+dz*dz);
+        if(len>speed) { dx=dx/len*speed; dz=dz/len*speed; }
+        if(dx!=0||dz!=0) move(dx,dz);
+        updateCamera();
     }
     private boolean down(int first, int second) { return heldKeys.contains(first) || heldKeys.contains(second) || Gdx.input.isKeyPressed(first) || Gdx.input.isKeyPressed(second); }
     @Override public void render() {
@@ -155,31 +174,33 @@ public final class LumenLabyrinth extends ApplicationAdapter {
             if(!c.collected && dx*dx+dz*dz<3.25f) { c.collected=true; found++; }
         }
         if(found==crystals.size) gateOpen=true;
-        if(gateOpen && camera.position.dst2(exit)<4.2f) won=true;
+        // Judge the exit on the floor plane like crystals (the camera is at eye height, the beacon at y=0).
+        float ex=camera.position.x-exit.x, ez=camera.position.z-exit.z;
+        if(gateOpen && ex*ex+ez*ez<1.5f) won=true;
         Gdx.gl.glClearColor(.002f,.005f,.02f,1); Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT|GL20.GL_DEPTH_BUFFER_BIT); drawStars();
         models.begin(camera); for(ModelInstance m:world) models.render(m,environment);
         for(Crystal c:crystals) if(!c.collected) {
             c.instance.transform.setToTranslation(c.position.x, 1.25f + MathUtils.sin(pulse*2+c.position.x)*.15f,c.position.z).rotate(Vector3.Y,pulse*75); models.render(c.instance,environment);
             for(int i=0;i<c.sparks.length;i++) { float a=pulse*1.8f+i*52f+c.position.x; float r=.82f+(i%2)*.18f; c.sparks[i].transform.setToTranslation(c.position.x+MathUtils.cosDeg(a)*r,1.08f+(i%3)*.28f+MathUtils.sin(pulse*3+i)*.12f,c.position.z+MathUtils.sinDeg(a)*r); models.render(c.sparks[i],environment); }
         }
-        if(!gateOpen) for(int i=-4;i<=4;i++) { ModelInstance bar=new ModelInstance(gateBar, exit.x+i*.22f,1.55f,exit.z-CELL*.52f); models.render(bar,environment); }
+        if(!gateOpen) for(ModelInstance bar:gateBars) models.render(bar,environment);
         models.end(); drawHud();
     }
     private void drawStars() {
         float w=Gdx.graphics.getWidth(),h=Gdx.graphics.getHeight();
-        uiShapes.setProjectionMatrix(new com.badlogic.gdx.math.Matrix4().setToOrtho2D(0,0,w,h)); uiShapes.begin(ShapeRenderer.ShapeType.Filled);
+        uiShapes.setProjectionMatrix(screenProjection.setToOrtho2D(0,0,w,h)); uiShapes.begin(ShapeRenderer.ShapeType.Filled);
         for (float[] star:stars) { float shimmer=.55f+.45f*MathUtils.sin(pulse*1.7f+star[0]*30); uiShapes.setColor(.38f,.74f,1f,shimmer); uiShapes.circle(star[0]*w,star[1]*h,star[2]); }
         uiShapes.end();
     }
     private void drawHud() {
         float w=Gdx.graphics.getWidth(),h=Gdx.graphics.getHeight();
-        uiShapes.setProjectionMatrix(new com.badlogic.gdx.math.Matrix4().setToOrtho2D(0,0,w,h)); uiShapes.begin(ShapeRenderer.ShapeType.Filled);
+        uiShapes.setProjectionMatrix(screenProjection.setToOrtho2D(0,0,w,h)); uiShapes.begin(ShapeRenderer.ShapeType.Filled);
         uiShapes.setColor(.015f,.035f,.09f,.91f); uiShapes.rect(22,h-174,310,152); uiShapes.setColor(.08f,.82f,1f,.9f); uiShapes.rect(22,h-27,310,3);
         uiShapes.setColor(.02f,.09f,.18f,1); uiShapes.rect(42,h-132,260,8); uiShapes.setColor(.08f,.86f,1f,1); uiShapes.rect(42,h-132,260f*found/crystals.size,8);
         uiShapes.setColor(.015f,.025f,.065f,.88f); uiShapes.rect(22,20,Math.min(w-44,620),42); uiShapes.setColor(.04f,.12f,.25f,.9f); uiShapes.rect(w/2f-18,h/2f-2,36,4); uiShapes.rect(w/2f-2,h/2f-18,4,36);
         if(showHelp && !won) { uiShapes.setColor(.01f,.025f,.07f,.94f); uiShapes.rect(w/2f-265,h/2f-120,530,170); uiShapes.setColor(.08f,.82f,1f,.95f); uiShapes.rect(w/2f-265,h/2f+46,530,4); }
         if(won) {uiShapes.setColor(.01f,.02f,.07f,.94f);uiShapes.rect(w/2f-300,h/2f-105,600,210);}
-        uiShapes.end(); hud.begin();
+        uiShapes.end(); hud.setProjectionMatrix(screenProjection); hud.begin();
         font.setColor(.25f,.9f,1f,1); font.draw(hud,"LUMEN // LABYRINTH",42,h-49); font.setColor(new Color(.6f,.72f,.9f,1)); font.draw(hud,"SECTOR 11  |  DEEP-SKY FACILITY",42,h-76);
         font.setColor(Color.WHITE); font.draw(hud,"LUMEN CRYSTALS",42,h-111); font.setColor(.22f,.9f,1f,1); font.draw(hud,found+" / "+crystals.size,244,h-111); font.setColor(Color.WHITE); font.draw(hud,"MISSION TIME   "+String.format("%02d:%02d",(int)elapsed/60,(int)elapsed%60),42,h-154);
         font.setColor(gateOpen?new Color(1f,.78f,.18f,1):new Color(.9f,.35f,1f,1)); font.draw(hud,gateOpen?"GATE OPEN - FOLLOW THE GOLD BEACON":"PRIMARY OBJECTIVE  COLLECT ALL 5 CRYSTALS",42,47); font.setColor(Color.WHITE);
@@ -187,6 +208,9 @@ public final class LumenLabyrinth extends ApplicationAdapter {
         if(won) { titleFont.setColor(new Color(1f,.72f,.18f,1)); titleFont.draw(hud,"LABYRINTH CLEARED",w/2f-190,h/2f+45); font.setColor(Color.WHITE); font.draw(hud,"THE LUMEN NETWORK IS ONLINE.  PRESS R TO RUN AGAIN.",w/2f-215,h/2f+8); }
         hud.end();
     }
+    /** Called by the desktop launcher when the window loses focus so no key stays "held". */
+    public void releaseInput() { heldKeys.clear(); Gdx.input.setCursorCatched(false); }
+    @Override public void pause() { heldKeys.clear(); }
     @Override public void resize(int w,int h){camera.viewportWidth=w;camera.viewportHeight=h;camera.update();}
     @Override public void dispose(){models.dispose();hud.dispose();uiShapes.dispose();font.dispose();titleFont.dispose();for(Model m:ownedModels)m.dispose();}
     private final class Crystal { final Vector3 position; final ModelInstance instance; final ModelInstance[] sparks = new ModelInstance[7]; boolean collected; Crystal(float x,float z,Color color){position=new Vector3(x,0,z); instance=new ModelInstance(crystalModel); instance.materials.get(0).set(ColorAttribute.createDiffuse(color)); instance.materials.get(0).set(ColorAttribute.createEmissive(color)); for(int i=0;i<sparks.length;i++){sparks[i]=new ModelInstance(sparkModel);sparks[i].materials.get(0).set(ColorAttribute.createDiffuse(color));sparks[i].materials.get(0).set(ColorAttribute.createEmissive(color));}} }
