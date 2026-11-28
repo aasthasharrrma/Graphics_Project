@@ -23,21 +23,11 @@ import com.badlogic.gdx.utils.IntSet;
  * Geometry, materials, lighting, transforms, camera input and collision are all procedural.
  */
 public final class LumenLabyrinth extends ApplicationAdapter {
-    private static final float CELL = 4f, EYE = 1.65f, PLAYER_RADIUS = .42f;
-    private static final String[] MAP = {
-        "###############",
-        "#S....#.......#",
-        "#.###.#.#####.#",
-        "#...#.#...#...#",
-        "###.#.###.#.###",
-        "#...#.....#...#",
-        "#.#####.#####.#",
-        "#.....#.....#.#",
-        "#.###.#####.#.#",
-        "#.#...#.....#.#",
-        "#.###.#.#####.#",
-        "#.....#.......#",
-        "#############E#"
+    private static final float CELL = MazeLayout.CELL, EYE = 1.65f, PLAYER_RADIUS = .42f;
+    private static final String[] MAP = MazeLayout.MAP;
+    private static final Color[] CRYSTAL_COLORS = {
+        new Color(.05f,.95f,1f,1), new Color(.2f,.5f,1f,1), new Color(.2f,1f,.67f,1),
+        new Color(.82f,.25f,1f,1), new Color(1f,.25f,.73f,1)
     };
 
     private PerspectiveCamera camera;
@@ -93,8 +83,8 @@ public final class LumenLabyrinth extends ApplicationAdapter {
         pedestalModel = b.createCylinder(1.32f,.34f,1.32f,12,material(new Color(.09f,.2f,.36f,1),new Color(.01f,.12f,.3f,1)),VertexAttributes.Usage.Position|VertexAttributes.Usage.Normal); ownedModels.add(pedestalModel);
         sparkModel = b.createSphere(.11f,.11f,.11f,6,6,material(new Color(.3f,.94f,1f,1),new Color(.05f,.7f,1f,1)),VertexAttributes.Usage.Position|VertexAttributes.Usage.Normal); ownedModels.add(sparkModel);
     }
-    private float wx(int x) { return (x - MAP[0].length() / 2f) * CELL + CELL / 2f; }
-    private float wz(int z) { return (z - MAP.length / 2f) * CELL + CELL / 2f; }
+    private float wx(int x) { return MazeLayout.worldX(x); }
+    private float wz(int z) { return MazeLayout.worldZ(z); }
     private void add(Model model, float x, float y, float z) { world.add(new ModelInstance(model, x, y, z)); }
     private void buildMaze() {
         for (int z=0; z<MAP.length; z++) for (int x=0; x<MAP[z].length(); x++) {
@@ -106,10 +96,9 @@ public final class LumenLabyrinth extends ApplicationAdapter {
             if (tile == 'E') { exit.set(px,0,pz); add(beaconModel, px,1.7f,pz); environment.add(new PointLight().set(new Color(1f,.35f,.06f,1),px,2.5f,pz,16f)); }
         }
         // A trail of cyan lamp-orbs makes the route readable even when the player is new to the maze.
-        addTorch(1,2); addTorch(1,3); addTorch(3,3); addTorch(5,5); addTorch(7,7); addTorch(9,9); addTorch(11,11);
+        for (int[] t : MazeLayout.TORCHES) addTorch(t[0], t[1]);
         // Five deliberately positioned landmarks create a readable route through the maze.
-        addCrystal(3,1, new Color(.05f,.95f,1f,1)); addCrystal(9,3,new Color(.2f,.5f,1f,1));
-        addCrystal(7,5,new Color(.2f,1f,.67f,1)); addCrystal(3,9,new Color(.82f,.25f,1f,1)); addCrystal(11,11,new Color(1f,.25f,.73f,1));
+        for (int i = 0; i < MazeLayout.CRYSTALS.length; i++) addCrystal(MazeLayout.CRYSTALS[i][0], MazeLayout.CRYSTALS[i][1], CRYSTAL_COLORS[i]);
     }
     private void addCrystal(int x, int z, Color color) {
         Crystal c = new Crystal(wx(x), wz(z), color); crystals.add(c); add(pedestalModel,c.position.x,.17f,c.position.z); environment.add(new PointLight().set(color, c.position.x, 1.8f, c.position.z, 7f));
@@ -127,12 +116,8 @@ public final class LumenLabyrinth extends ApplicationAdapter {
         direction.y = MathUtils.sinDeg(pitch); direction.nor(); camera.direction.set(direction); camera.up.set(Vector3.Y); camera.update();
     }
     private boolean solid(float x, float z) {
-        // wx/wz place a cell at its center. Add half a cell here so the floor operation
-        // maps the whole cell (not just its east/south half) back to that same grid index.
-        int gx = MathUtils.floor((x - CELL/2f) / CELL + MAP[0].length()/2f + .5f);
-        int gz = MathUtils.floor((z - CELL/2f) / CELL + MAP.length/2f + .5f);
-        if (gz<0 || gz>=MAP.length || gx<0 || gx>=MAP[0].length()) return true;
-        return MAP[gz].charAt(gx) == '#';
+        // Grid lookup lives in MazeLayout so the mapping is covered by unit tests.
+        return MazeLayout.solidAt(x, z);
     }
     private void move(float dx, float dz) {
         float nx=camera.position.x+dx, nz=camera.position.z+dz;
