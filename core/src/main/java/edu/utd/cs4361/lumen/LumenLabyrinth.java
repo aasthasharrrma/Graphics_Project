@@ -54,6 +54,7 @@ public final class LumenLabyrinth extends ApplicationAdapter {
     private float yaw = 180, pitch = 0, elapsed, pulse;
     private int found;
     private boolean gateOpen, won, showHelp = true;
+    private GameAudio audio;
 
     @Override public void create() {
         DefaultShader.Config shaderConfig = new DefaultShader.Config();
@@ -66,6 +67,7 @@ public final class LumenLabyrinth extends ApplicationAdapter {
         environment.set(new ColorAttribute(ColorAttribute.AmbientLight, .28f, .31f, .44f, 1));
         environment.add(new DirectionalLight().set(.48f, .55f, .82f, -1f, -1f, -.35f));
         buildAssets(); buildMaze(); reset();
+        audio = new GameAudio();
         // Event-based keys make controls reliable on macOS; polling remains a fallback below.
         Gdx.input.setInputProcessor(new InputAdapter() {
             @Override public boolean keyDown(int keycode) { heldKeys.add(keycode); return false; }
@@ -142,6 +144,7 @@ public final class LumenLabyrinth extends ApplicationAdapter {
     private void input(float dt) {
         if (Gdx.input.isKeyJustPressed(Input.Keys.H)) showHelp=!showHelp;
         if (Gdx.input.isKeyJustPressed(Input.Keys.R)) reset();
+        if (Gdx.input.isKeyJustPressed(Input.Keys.M)) audio.toggleMute();
         if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) Gdx.input.setCursorCatched(!Gdx.input.isCursorCatched());
         // Keyboard movement must work whenever the game window is focused. Mouse capture
         // only affects mouse-look; it must never prevent WASD from reaching the player.
@@ -162,7 +165,11 @@ public final class LumenLabyrinth extends ApplicationAdapter {
         // Normalise so diagonal movement is not ~41% faster than straight movement.
         float len=(float)Math.sqrt(dx*dx+dz*dz);
         if(len>speed) { dx=dx/len*speed; dz=dz/len*speed; }
+        float beforeX=camera.position.x, beforeZ=camera.position.z;
         if(dx!=0||dz!=0) move(dx,dz);
+        // Footsteps follow actual movement, so walking into a wall stays silent.
+        boolean moved = camera.position.x!=beforeX || camera.position.z!=beforeZ;
+        audio.footsteps(moved, sprint, dt);
         updateCamera();
     }
     private boolean down(int first, int second) { return heldKeys.contains(first) || heldKeys.contains(second) || Gdx.input.isKeyPressed(first) || Gdx.input.isKeyPressed(second); }
@@ -171,12 +178,12 @@ public final class LumenLabyrinth extends ApplicationAdapter {
         // Pickups are judged on the maze floor plane, not from the camera's eye height.
         for(Crystal c:crystals) {
             float dx=camera.position.x-c.position.x, dz=camera.position.z-c.position.z;
-            if(!c.collected && dx*dx+dz*dz<3.25f) { c.collected=true; found++; }
+            if(!c.collected && dx*dx+dz*dz<3.25f) { c.collected=true; audio.crystalCollected(found); found++; }
         }
-        if(found==crystals.size) gateOpen=true;
+        if(found==crystals.size && !gateOpen) { gateOpen=true; audio.gateOpened(); }
         // Judge the exit on the floor plane like crystals (the camera is at eye height, the beacon at y=0).
         float ex=camera.position.x-exit.x, ez=camera.position.z-exit.z;
-        if(gateOpen && ex*ex+ez*ez<1.5f) won=true;
+        if(gateOpen && !won && ex*ex+ez*ez<1.5f) { won=true; audio.levelCleared(); }
         Gdx.gl.glClearColor(.002f,.005f,.02f,1); Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT|GL20.GL_DEPTH_BUFFER_BIT); drawStars();
         models.begin(camera); for(ModelInstance m:world) models.render(m,environment);
         for(Crystal c:crystals) if(!c.collected) {
@@ -204,14 +211,15 @@ public final class LumenLabyrinth extends ApplicationAdapter {
         font.setColor(.25f,.9f,1f,1); font.draw(hud,"LUMEN // LABYRINTH",42,h-49); font.setColor(new Color(.6f,.72f,.9f,1)); font.draw(hud,"SECTOR 11  |  DEEP-SKY FACILITY",42,h-76);
         font.setColor(Color.WHITE); font.draw(hud,"LUMEN CRYSTALS",42,h-111); font.setColor(.22f,.9f,1f,1); font.draw(hud,found+" / "+crystals.size,244,h-111); font.setColor(Color.WHITE); font.draw(hud,"MISSION TIME   "+String.format("%02d:%02d",(int)elapsed/60,(int)elapsed%60),42,h-154);
         font.setColor(gateOpen?new Color(1f,.78f,.18f,1):new Color(.9f,.35f,1f,1)); font.draw(hud,gateOpen?"GATE OPEN - FOLLOW THE GOLD BEACON":"PRIMARY OBJECTIVE  COLLECT ALL 5 CRYSTALS",42,47); font.setColor(Color.WHITE);
-        if(showHelp && !won) { titleFont.setColor(new Color(.28f,.91f,1f,1)); titleFont.draw(hud,"WELCOME, EXPLORER",w/2f-211,h/2f+11); font.setColor(Color.WHITE); font.draw(hud,"CLICK THE GAME WINDOW TO CAPTURE YOUR MOUSE",w/2f-214,h/2f-25); font.setColor(new Color(.64f,.77f,.95f,1)); font.draw(hud,"W / A / S / D or ARROW KEYS: MOVE     MOUSE: LOOK",w/2f-230,h/2f-53); font.draw(hud,"SHIFT: SPRINT     R: RESTART     ESC: RELEASE MOUSE",w/2f-210,h/2f-79); font.setColor(new Color(.2f,.9f,1f,1)); font.draw(hud,"Press H to close this guide",w/2f-113,h/2f-105); }
+        if(showHelp && !won) { titleFont.setColor(new Color(.28f,.91f,1f,1)); titleFont.draw(hud,"WELCOME, EXPLORER",w/2f-211,h/2f+11); font.setColor(Color.WHITE); font.draw(hud,"CLICK THE GAME WINDOW TO CAPTURE YOUR MOUSE",w/2f-214,h/2f-25); font.setColor(new Color(.64f,.77f,.95f,1)); font.draw(hud,"W / A / S / D or ARROW KEYS: MOVE     MOUSE: LOOK",w/2f-230,h/2f-53); font.draw(hud,"SHIFT: SPRINT   R: RESTART   M: MUTE   ESC: RELEASE MOUSE",w/2f-236,h/2f-79); font.setColor(new Color(.2f,.9f,1f,1)); font.draw(hud,"Press H to close this guide",w/2f-113,h/2f-105); }
         if(won) { titleFont.setColor(new Color(1f,.72f,.18f,1)); titleFont.draw(hud,"LABYRINTH CLEARED",w/2f-190,h/2f+45); font.setColor(Color.WHITE); font.draw(hud,"THE LUMEN NETWORK IS ONLINE.  PRESS R TO RUN AGAIN.",w/2f-215,h/2f+8); }
+        if(audio.isMuted()) { font.setColor(new Color(.6f,.72f,.9f,1)); font.draw(hud,"SOUND OFF (M)",w-150,h-30); }
         hud.end();
     }
     /** Called by the desktop launcher when the window loses focus so no key stays "held". */
     public void releaseInput() { heldKeys.clear(); Gdx.input.setCursorCatched(false); }
     @Override public void pause() { heldKeys.clear(); }
     @Override public void resize(int w,int h){camera.viewportWidth=w;camera.viewportHeight=h;camera.update();}
-    @Override public void dispose(){models.dispose();hud.dispose();uiShapes.dispose();font.dispose();titleFont.dispose();for(Model m:ownedModels)m.dispose();}
+    @Override public void dispose(){audio.dispose();models.dispose();hud.dispose();uiShapes.dispose();font.dispose();titleFont.dispose();for(Model m:ownedModels)m.dispose();}
     private final class Crystal { final Vector3 position; final ModelInstance instance; final ModelInstance[] sparks = new ModelInstance[7]; boolean collected; Crystal(float x,float z,Color color){position=new Vector3(x,0,z); instance=new ModelInstance(crystalModel); instance.materials.get(0).set(ColorAttribute.createDiffuse(color)); instance.materials.get(0).set(ColorAttribute.createEmissive(color)); for(int i=0;i<sparks.length;i++){sparks[i]=new ModelInstance(sparkModel);sparks[i].materials.get(0).set(ColorAttribute.createDiffuse(color));sparks[i].materials.get(0).set(ColorAttribute.createEmissive(color));}} }
 }
