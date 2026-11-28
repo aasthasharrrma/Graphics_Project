@@ -51,7 +51,7 @@ public final class LumenLabyrinth extends ApplicationAdapter {
     private final Matrix4 screenProjection = new Matrix4();
     private final Vector3 tmpForward = new Vector3(), tmpRight = new Vector3(), tmpDir = new Vector3();
     private final float[][] stars = new float[76][3];
-    private float yaw = 180, pitch = 0, elapsed, pulse;
+    private float yaw = 180, pitch = 0, elapsed, pulse, bestTime = -1;
     private int found;
     private boolean gateOpen, won, showHelp = true;
     private GameAudio audio;
@@ -183,7 +183,7 @@ public final class LumenLabyrinth extends ApplicationAdapter {
         if(found==crystals.size && !gateOpen) { gateOpen=true; audio.gateOpened(); }
         // Judge the exit on the floor plane like crystals (the camera is at eye height, the beacon at y=0).
         float ex=camera.position.x-exit.x, ez=camera.position.z-exit.z;
-        if(gateOpen && !won && ex*ex+ez*ez<1.5f) { won=true; audio.levelCleared(); }
+        if(gateOpen && !won && ex*ex+ez*ez<1.5f) { won=true; audio.levelCleared(); if(bestTime<0 || elapsed<bestTime) bestTime=elapsed; }
         Gdx.gl.glClearColor(.002f,.005f,.02f,1); Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT|GL20.GL_DEPTH_BUFFER_BIT); drawStars();
         models.begin(camera); for(ModelInstance m:world) models.render(m,environment);
         for(Crystal c:crystals) if(!c.collected) {
@@ -206,13 +206,25 @@ public final class LumenLabyrinth extends ApplicationAdapter {
         uiShapes.setColor(.02f,.09f,.18f,1); uiShapes.rect(42,h-132,260,8); uiShapes.setColor(.08f,.86f,1f,1); uiShapes.rect(42,h-132,260f*found/crystals.size,8);
         uiShapes.setColor(.015f,.025f,.065f,.88f); uiShapes.rect(22,20,Math.min(w-44,620),42); uiShapes.setColor(.04f,.12f,.25f,.9f); uiShapes.rect(w/2f-18,h/2f-2,36,4); uiShapes.rect(w/2f-2,h/2f-18,4,36);
         if(showHelp && !won) { uiShapes.setColor(.01f,.025f,.07f,.94f); uiShapes.rect(w/2f-265,h/2f-120,530,170); uiShapes.setColor(.08f,.82f,1f,.95f); uiShapes.rect(w/2f-265,h/2f+46,530,4); }
-        if(won) {uiShapes.setColor(.01f,.02f,.07f,.94f);uiShapes.rect(w/2f-300,h/2f-105,600,210);}
+        if(won) {
+            uiShapes.setColor(.01f,.02f,.07f,.94f); uiShapes.rect(w/2f-300,h/2f-135,600,270);
+            uiShapes.setColor(1f,.72f,.18f,.95f); uiShapes.rect(w/2f-300,h/2f+131,600,4);
+            // Three rating gems: gold if earned, dim if not.
+            int stars=RunRating.stars(elapsed);
+            for(int i=0;i<3;i++) { if(i<stars) uiShapes.setColor(1f,.74f,.2f,1); else uiShapes.setColor(.15f,.18f,.3f,1); float cx=w/2f-60+i*60, cy=h/2f-40; uiShapes.triangle(cx-16,cy,cx,cy+20,cx+16,cy); uiShapes.triangle(cx-16,cy,cx,cy-20,cx+16,cy); }
+        }
         uiShapes.end(); hud.setProjectionMatrix(screenProjection); hud.begin();
         font.setColor(.25f,.9f,1f,1); font.draw(hud,"LUMEN // LABYRINTH",42,h-49); font.setColor(new Color(.6f,.72f,.9f,1)); font.draw(hud,"SECTOR 11  |  DEEP-SKY FACILITY",42,h-76);
-        font.setColor(Color.WHITE); font.draw(hud,"LUMEN CRYSTALS",42,h-111); font.setColor(.22f,.9f,1f,1); font.draw(hud,found+" / "+crystals.size,244,h-111); font.setColor(Color.WHITE); font.draw(hud,"MISSION TIME   "+String.format("%02d:%02d",(int)elapsed/60,(int)elapsed%60),42,h-154);
+        font.setColor(Color.WHITE); font.draw(hud,"LUMEN CRYSTALS",42,h-111); font.setColor(.22f,.9f,1f,1); font.draw(hud,found+" / "+crystals.size,244,h-111); font.setColor(Color.WHITE); font.draw(hud,"MISSION TIME   "+RunRating.clock(elapsed)+"   PAR "+RunRating.clock(RunRating.THREE_STAR_SECONDS),42,h-154);
         font.setColor(gateOpen?new Color(1f,.78f,.18f,1):new Color(.9f,.35f,1f,1)); font.draw(hud,gateOpen?"GATE OPEN - FOLLOW THE GOLD BEACON":"PRIMARY OBJECTIVE  COLLECT ALL 5 CRYSTALS",42,47); font.setColor(Color.WHITE);
         if(showHelp && !won) { titleFont.setColor(new Color(.28f,.91f,1f,1)); titleFont.draw(hud,"WELCOME, EXPLORER",w/2f-211,h/2f+11); font.setColor(Color.WHITE); font.draw(hud,"CLICK THE GAME WINDOW TO CAPTURE YOUR MOUSE",w/2f-214,h/2f-25); font.setColor(new Color(.64f,.77f,.95f,1)); font.draw(hud,"W / A / S / D or ARROW KEYS: MOVE     MOUSE: LOOK",w/2f-230,h/2f-53); font.draw(hud,"SHIFT: SPRINT   R: RESTART   M: MUTE   ESC: RELEASE MOUSE",w/2f-236,h/2f-79); font.setColor(new Color(.2f,.9f,1f,1)); font.draw(hud,"Press H to close this guide",w/2f-113,h/2f-105); }
-        if(won) { titleFont.setColor(new Color(1f,.72f,.18f,1)); titleFont.draw(hud,"LABYRINTH CLEARED",w/2f-190,h/2f+45); font.setColor(Color.WHITE); font.draw(hud,"THE LUMEN NETWORK IS ONLINE.  PRESS R TO RUN AGAIN.",w/2f-215,h/2f+8); }
+        if(won) {
+            int stars=RunRating.stars(elapsed);
+            titleFont.setColor(new Color(1f,.72f,.18f,1)); titleFont.draw(hud,"LABYRINTH CLEARED",w/2f-190,h/2f+105);
+            font.setColor(Color.WHITE); font.draw(hud,"TIME "+RunRating.clock(elapsed)+"     SCORE "+RunRating.score(elapsed)+"     BEST "+RunRating.clock(bestTime),w/2f-190,h/2f+55);
+            font.setColor(new Color(1f,.8f,.3f,1)); font.draw(hud,"RANK: "+RunRating.title(stars),w/2f-60,h/2f+20);
+            font.setColor(new Color(.64f,.77f,.95f,1)); font.draw(hud,"THE LUMEN NETWORK IS ONLINE.  PRESS R TO RUN AGAIN.",w/2f-215,h/2f-90);
+        }
         if(audio.isMuted()) { font.setColor(new Color(.6f,.72f,.9f,1)); font.draw(hud,"SOUND OFF (M)",w-150,h-30); }
         hud.end();
     }
