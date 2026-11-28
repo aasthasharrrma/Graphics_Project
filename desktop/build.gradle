@@ -7,6 +7,8 @@ application { mainClass = 'edu.utd.cs4361.lumen.desktop.DesktopLauncher' }
 // macOS requires GLFW/OpenGL initialization on the original JVM thread.
 tasks.named('run') {
     jvmArgs '-XstartOnFirstThread'
+    // ./gradlew :desktop:run -Pcapture=docs/screenshots renders the screenshot tour and exits.
+    if (project.hasProperty('capture')) systemProperty 'lumen.capture', rootProject.file(project.property('capture')).absolutePath
 }
 
 dependencies {

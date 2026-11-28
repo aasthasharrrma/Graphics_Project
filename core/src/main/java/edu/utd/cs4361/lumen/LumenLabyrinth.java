@@ -20,6 +20,8 @@ import com.badlogic.gdx.math.Matrix4;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.IntSet;
+import com.badlogic.gdx.utils.ScreenUtils;
+import com.badlogic.gdx.files.FileHandle;
 
 /**
  * A self-contained low-poly first-person puzzle game for CS4361.
@@ -55,6 +57,10 @@ public final class LumenLabyrinth extends ApplicationAdapter {
     private int found;
     private boolean gateOpen, won, showHelp = true;
     private GameAudio audio;
+    /** Set with -Dlumen.capture=<dir> to render a scripted screenshot tour and exit (docs/slides). */
+    private final String captureDir = System.getProperty("lumen.capture");
+    private int captureStep = -1, captureFrames;
+    private boolean overhead;
 
     @Override public void create() {
         DefaultShader.Config shaderConfig = new DefaultShader.Config();
@@ -126,6 +132,7 @@ public final class LumenLabyrinth extends ApplicationAdapter {
         updateCamera();
     }
     private void updateCamera() {
+        if (overhead) { camera.direction.set(0,-1,0); camera.up.set(0,0,-1); camera.update(); return; }
         // Scale the horizontal part by cos(pitch) so the view angle matches the pitch value exactly.
         float horizontal = MathUtils.cosDeg(pitch);
         tmpDir.set(0,0,-1).rotate(Vector3.Y, yaw).scl(horizontal);
@@ -145,6 +152,7 @@ public final class LumenLabyrinth extends ApplicationAdapter {
         if (Gdx.input.isKeyJustPressed(Input.Keys.H)) showHelp=!showHelp;
         if (Gdx.input.isKeyJustPressed(Input.Keys.R)) reset();
         if (Gdx.input.isKeyJustPressed(Input.Keys.M)) audio.toggleMute();
+        if (Gdx.input.isKeyJustPressed(Input.Keys.F12)) saveScreenshot(Gdx.files.local("screenshots/lumen-"+System.currentTimeMillis()+".png"));
         if (Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) Gdx.input.setCursorCatched(!Gdx.input.isCursorCatched());
         // Keyboard movement must work whenever the game window is focused. Mouse capture
         // only affects mouse-look; it must never prevent WASD from reaching the player.
@@ -191,8 +199,39 @@ public final class LumenLabyrinth extends ApplicationAdapter {
             for(int i=0;i<c.sparks.length;i++) { float a=pulse*1.8f+i*52f+c.position.x; float r=.82f+(i%2)*.18f; c.sparks[i].transform.setToTranslation(c.position.x+MathUtils.cosDeg(a)*r,1.08f+(i%3)*.28f+MathUtils.sin(pulse*3+i)*.12f,c.position.z+MathUtils.sinDeg(a)*r); models.render(c.sparks[i],environment); }
         }
         if(!gateOpen) for(ModelInstance bar:gateBars) models.render(bar,environment);
-        models.end(); drawHud();
+        models.end(); if(!overhead) drawHud();
+        if(captureDir!=null) runCapture();
     }
+    private void saveScreenshot(FileHandle file) {
+        int bw=Gdx.graphics.getBackBufferWidth(), bh=Gdx.graphics.getBackBufferHeight();
+        Pixmap shot=new Pixmap(bw,bh,Pixmap.Format.RGBA8888);
+        byte[] pixels=ScreenUtils.getFrameBufferPixels(0,0,bw,bh,true);
+        for(int i=3;i<pixels.length;i+=4) pixels[i]=(byte)255; // force opaque
+        shot.getPixels().clear(); shot.getPixels().put(pixels).position(0);
+        PixmapIO.writePNG(file,shot); shot.dispose();
+        Gdx.app.log("Lumen","Saved "+file.path());
+    }
+    /** Scripted views used for README / presentation screenshots. Each view settles for 45 frames. */
+    private void runCapture() {
+        if(++captureFrames<45) return;
+        captureFrames=0;
+        String[] names={"01-welcome","02-first-crystal","03-crystal-corridor","04-locked-gate","05-overhead","06-gate-open","07-cleared"};
+        if(captureStep>=0) saveScreenshot(Gdx.files.absolute(captureDir).child(names[captureStep]+".png"));
+        captureStep++;
+        if(captureStep>=names.length) { Gdx.app.exit(); return; }
+        reset(); showHelp=false; overhead=false;
+        switch(captureStep) {
+            case 0: showHelp=true; break;
+            case 1: placeCamera(1,1,270,-4); break;
+            case 2: placeCamera(8,11,270,-3); break;
+            case 3: placeCamera(13,9,180,-6); break;
+            case 4: overhead=true; camera.position.set(0,58,2); break;
+            case 5: for(Crystal c:crystals) c.collected=true; found=crystals.size; gateOpen=true; placeCamera(13,9,180,-6); break;
+            case 6: for(Crystal c:crystals) c.collected=true; found=crystals.size; gateOpen=true; won=true; elapsed=98.4f; bestTime=elapsed; placeCamera(13,11,180,0); break;
+        }
+        updateCamera();
+    }
+    private void placeCamera(int x,int z,float yawDeg,float pitchDeg) { camera.position.set(wx(x),EYE,wz(z)); yaw=yawDeg; pitch=pitchDeg; }
     private void drawStars() {
         float w=Gdx.graphics.getWidth(),h=Gdx.graphics.getHeight();
         uiShapes.setProjectionMatrix(screenProjection.setToOrtho2D(0,0,w,h)); uiShapes.begin(ShapeRenderer.ShapeType.Filled);
